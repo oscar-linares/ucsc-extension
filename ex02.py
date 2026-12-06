@@ -1,37 +1,32 @@
 """
-First Duplicate — Level 2
+Count Islands — Level 2
 
-Given a list of items, return the first item that has already been seen earlier
-in the list — that is, the element whose SECOND occurrence appears earliest. If
-no element repeats, return None.
+Given a grid of 0s (water) and 1s (land), return how many islands it contains. An
+island is a maximal group of 1s connected up, down, left, or right (not
+diagonally).
 
-The "seen set" pattern: walk left to right, keep a set of everything seen so far.
-The first time you meet an element that is already in the set, that is your
-answer. Membership testing in a set is O(1), so the whole scan is O(n).
+This is the outer-scan pattern: walk every cell; each time you meet a land cell
+that has not been visited, that is a new island — count it, then flood-fill from
+it to mark all of its land so you never count the same island twice.
 
 Examples:
-  first_duplicate([1, 2, 3, 2, 1]) → 2     # 2 repeats (index 3) before 1 (index 4)
-  first_duplicate(['a', 'b', 'c']) → None
-  first_duplicate([4, 4])          → 4
-  first_duplicate([1, 2, 3, 1, 2]) → 1
+  count_islands([[1,0,1],
+                 [0,0,0],
+                 [1,1,0]]) → 3
+  count_islands([[0,0],[0,0]]) → 0
+  count_islands([[1,1],[1,1]]) → 1
+  count_islands([[1,0,1,0,1]]) → 3
 
 Constraints:
-  - len(items) <= 10_000
-  - every element is hashable
-  - O(n) time
+  - 1 <= rows, cols <= 50
+  - each cell is 0 or 1
+  - use flood fill + an outer scan over all cells
 """
 
 
-def first_duplicate(items: list):
+def count_islands(grid: list[list[int]]) -> int:
     # your solution here
-    seen_set = set()
-    for item in items:
-        if item in seen_set:
-            return item
-        else:
-            seen_set.add(item)
-
-    return None
+    pass
 
 
 # --- tests ---
@@ -42,7 +37,7 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1", first_duplicate([1, 2, 3, 2, 1]), 2)
-check("2 (no dup)", first_duplicate(["a", "b", "c"]), None)
-check("3 (immediate)", first_duplicate([4, 4]), 4)
-check("4", first_duplicate([1, 2, 3, 1, 2]), 1)
+check("1 (three islands)", count_islands([[1, 0, 1], [0, 0, 0], [1, 1, 0]]), 3)
+check("2 (all water)", count_islands([[0, 0], [0, 0]]), 0)
+check("3 (all one island)", count_islands([[1, 1], [1, 1]]), 1)
+check("4 (single row)", count_islands([[1, 0, 1, 0, 1]]), 3)

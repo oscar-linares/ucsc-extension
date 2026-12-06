@@ -1,29 +1,31 @@
 """
-Common Elements — Level 3
+Largest Island — Level 2
 
-Given two lists, return the SET of elements that appear in BOTH lists. Duplicates
-within either list are irrelevant — the result is a set of distinct values. If
-the lists share nothing, return an empty set.
+Given a grid of 0s (water) and 1s (land), return the size (number of cells) of the
+largest island. An island is a maximal group of 1s connected up, down, left, or
+right. If there is no land at all, return 0.
 
-This is the set intersection operation (&). Convert each list to a set, then
-intersect. The result is a set, not a list, so order does not matter.
+Same outer scan as counting islands, but instead of counting components, have each
+flood fill RETURN its size (1 for the current cell plus the sizes of its recursive
+calls) and keep the maximum over all islands.
 
 Examples:
-  common_elements([1, 2, 3], [2, 3, 4]) → {2, 3}
-  common_elements([1, 2], [3, 4])       → set()
-  common_elements([1, 1, 2], [2, 2, 1]) → {1, 2}
-  common_elements([], [1])              → set()
+  largest_island([[1,0,1],
+                  [1,0,0],
+                  [1,1,0]]) → 4    (the left-side island has 4 cells)
+  largest_island([[0,0],[0,0]]) → 0
+  largest_island([[1,1],[0,1]]) → 3
 
 Constraints:
-  - len(a), len(b) <= 10_000
-  - all elements are hashable
-  - O(len(a) + len(b)) time
+  - 1 <= rows, cols <= 50
+  - each cell is 0 or 1
+  - use a size-returning flood fill + an outer scan
 """
 
 
-def common_elements(a: list, b: list) -> set:
+def largest_island(grid: list[list[int]]) -> int:
     # your solution here
-    return set(a) & set(b)
+    pass
 
 
 # --- tests ---
@@ -34,7 +36,6 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1", common_elements([1, 2, 3], [2, 3, 4]), {2, 3})
-check("2 (disjoint)", common_elements([1, 2], [3, 4]), set())
-check("3 (dups in input)", common_elements([1, 1, 2], [2, 2, 1]), {1, 2})
-check("4 (edge: empty)", common_elements([], [1]), set())
+check("1 (biggest is 4)", largest_island([[1, 0, 1], [1, 0, 0], [1, 1, 0]]), 4)
+check("2 (no land)", largest_island([[0, 0], [0, 0]]), 0)
+check("3 (L-shape of 3)", largest_island([[1, 1], [0, 1]]), 3)

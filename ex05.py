@@ -1,38 +1,33 @@
 """
-Present In All — Level 4
+Count Connected Components — Level 3
 
-You are given a list of groups, where each group is a list of items. Return the
-SET of items that appear in EVERY group (the intersection across all of them).
-If no item is common to all groups, return an empty set. There is always at
-least one group.
+You are given n nodes labeled 0..n-1 and a list of undirected edges (each a pair
+(u, v)). Return the number of connected components — groups of nodes that can
+reach one another through edges. A node with no edges is its own component.
 
-This extends two-set intersection to many sets. Start from the first group's set,
-then intersect it with each remaining group in turn (`result &= set(g)`). Each
-intersection can only shrink the result, so as soon as it empties you could stop.
+This is the same flood-fill idea as counting islands, but the neighbors come from
+an ADJACENCY MAP instead of grid directions. First build adj[node] = set of
+neighbors (add both directions for each undirected edge). Then scan nodes 0..n-1;
+each unvisited node starts a new component that you flood (using a visited set) to
+absorb.
 
 Examples:
-  present_in_all([[1, 2, 3], [2, 3, 4], [3, 2, 9]]) → {2, 3}
-  present_in_all([[1, 2], [3, 4]])                  → set()
-  present_in_all([[5, 6, 7]])                       → {5, 6, 7}
-  present_in_all([[1, 2], [2, 2], [2, 3, 2]])       → {2}
+  count_components(5, [(0,1),(1,2),(3,4)]) → 2    ({0,1,2} and {3,4})
+  count_components(4, [])                   → 4    (four isolated nodes)
+  count_components(3, [(0,1),(1,2),(0,2)])  → 1    (a triangle: all connected)
+  count_components(1, [])                   → 1
+  count_components(6, [(0,1),(2,3),(3,4),(4,2)]) → 3
 
 Constraints:
-  - 1 <= number of groups <= 1000
-  - total items across all groups <= 100_000
-  - all elements are hashable
+  - 1 <= n <= 1000
+  - edges are undirected; nodes are 0..n-1
+  - use flood fill on an adjacency map + an outer scan over all nodes
 """
 
 
-def present_in_all(groups: list[list]) -> set:
+def count_components(n: int, edges: list[tuple[int, int]]) -> int:
     # your solution here
-    overlap_set = set(groups[0])
-
-    for group in groups[1:]:
-        group_set = set(group)
-        overlap_set &= group_set
-
-    return overlap_set
-
+    pass
 
 
 # --- tests ---
@@ -43,7 +38,9 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1", present_in_all([[1, 2, 3], [2, 3, 4], [3, 2, 9]]), {2, 3})
-check("2 (none shared)", present_in_all([[1, 2], [3, 4]]), set())
-check("3 (single group)", present_in_all([[5, 6, 7]]), {5, 6, 7})
-check("4 (dups)", present_in_all([[1, 2], [2, 2], [2, 3, 2]]), {2})
+check("1 (two groups)", count_components(5, [(0, 1), (1, 2), (3, 4)]), 2)
+check("2 (all isolated)", count_components(4, []), 4)
+check("3 (triangle)", count_components(3, [(0, 1), (1, 2), (0, 2)]), 1)
+check("4 (edge: single node)", count_components(1, []), 1)
+check("5 (edge + cycle + isolated)",
+      count_components(6, [(0, 1), (2, 3), (3, 4), (4, 2)]), 3)

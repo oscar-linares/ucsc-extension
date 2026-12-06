@@ -1,115 +1,61 @@
 """
-Photo Reconstruction — Level 5 (USACO Bronze caliber)
+Milk Visits — Level 5 (Silver)
 
-A photographer lines up N cows and records the sum of each adjacent pair.
-You are given the array b where b[j] = a[j] + a[j+1], and you must recover
-the original sequence a.
+There are n farms numbered 1..n connected by n-1 roads that form a TREE (every
+pair of farms is joined by exactly one simple path). Each farm has one cow breed,
+given by the string `breeds`, where breeds[i-1] is the breed on farm i. You are
+given a list of queries; each query is a tuple (a, b, c) asking: does the unique
+path from farm a to farm b (including both endpoints) contain at least one farm
+whose breed is the character c? Return a string of '1' (yes) and '0' (no), one
+character per query in order.
 
-The sequence a must satisfy:
-  - a contains each integer from 1 to N exactly once (a permutation of 1..N)
-  - b[j] = a[j] + a[j+1] for all valid j
-
-Return the valid sequence a as a list. If no valid sequence exists, return [].
-
-Approach:
-  - There are only N possible values for a[0] (namely 1 through N).
-  - Once a[0] is fixed, the entire sequence is determined: a[j+1] = b[j] - a[j].
-  - Try each candidate for a[0] in order (1, 2, ..., N).
-  - For each candidate, derive the full sequence and check:
-      * Every element is in [1, N]
-      * All elements are distinct (i.e., it is a permutation of 1..N)
-  - Return the first valid sequence found.
-  - This is O(N^2) — acceptable for N ≤ 1000.
+Approach (flood fill): the tree splits into connected components of farms that
+share a breed — flood from each unlabeled farm, recursing only into neighbors with
+the SAME breed, and stamp every farm with a component id. A path stays inside one
+component only when both endpoints are in the SAME single-breed component; then it
+is happy exactly when that component's breed is c. If the endpoints are in
+DIFFERENT components the path crosses a breed boundary. (You may instead answer
+each query by walking the unique path directly with a flood fill and checking the
+breeds along it — both are on-topic.)
 
 Examples:
-  find_consistent_start(3, [3, 5])    → [1, 2, 3]
-    a[0]=1: a[1]=3-1=2, a[2]=5-2=3 → [1,2,3], all in 1..3, all distinct ✓
+  n = 7
+  breeds = "GHHGHGG"                      # farm1 G, farm2 H, farm3 H, farm4 G, ...
+  edges  = [(1,2),(1,3),(2,4),(2,5),(3,6),(3,7)]
+  queries = [(4,7,'H'),(4,6,'H'),(4,4,'H'),(6,6,'H'),(4,6,'G'),(5,5,'G')]
+  milk_visits(n, breeds, edges, queries) → "110010"
 
-  find_consistent_start(4, [5, 4, 5]) → [2, 3, 1, 4]
-    a[0]=2: a[1]=5-2=3, a[2]=4-3=1, a[3]=5-1=4 → [2,3,1,4] ✓
-
-  find_consistent_start(4, [3, 5, 4]) → []
-    No starting value produces a valid permutation.
-
-  find_consistent_start(2, [3])       → [1, 2]
-    a[0]=1: a[1]=3-1=2 → [1,2] ✓  (returned before trying a[0]=2)
-
-  find_consistent_start(1, [])        → [1]
-    Single cow; b is empty; only sequence is [1].
+  Explanation of a few:
+    (4,4,'H'): path is just farm 4 (breed G), no H            → 0
+    (6,6,'H'): path is just farm 6 (breed G), no H            → 0
+    (5,5,'G'): path is just farm 5 (breed H), no G            → 0
+    (4,7,'H'): path 4-2-1-3-7 passes farm 2 (H)               → 1
 
 Constraints:
-  - 1 ≤ N ≤ 1000
-  - len(b) == N - 1
-  - There is at most one valid sequence (the problem guarantees uniqueness when
-    a solution exists, but your code should return [] if none is found)
+  - 1 <= n <= 1000, edges form a tree on farms 1..n
+  - len(breeds) == n
+  - use flood fill (component labeling, or a per-query path walk)
 """
 
 
-def find_consistent_start(n: int, b: list[int]) -> list[int]:
+def milk_visits(n: int, breeds: str, edges: list[tuple[int, int]],
+                queries: list[tuple[int, int, str]]) -> str:
     # your solution here
+    pass
 
-    n_set = set(range(1, n + 1))
-
-    for v1 in range(n):
-        out_ls = []
-        out_ls.append(v1)
-        for i, v2 in enumerate(b):
-            out_ls.append(v2 - out_ls[i])
-
-        
-        # print(out_ls)
-        if set(out_ls) == n_set:
-            return out_ls
-        
-    return []
 
 # --- tests ---
-
-# Base cases
-if find_consistent_start(1, []) == [1]:
-    print('1. success')
-else:
-    print('1. failure')
-
-if find_consistent_start(2, [3]) == [1, 2]:
-    print('2. success')
-else:
-    print('2. failure')
+def check(label, got, expected):
+    if got == expected:
+        print(f"{label}: PASS")
+    else:
+        print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-# Small permutation — unique valid sequence
-if find_consistent_start(3, [3, 5]) == [1, 2, 3]:
-    print('3. success')
-else:
-    print('3. failure')
-
-
-# n=4 — solution is not a[0]=1
-# print(find_consistent_start(4, [5, 4, 5]))
-if find_consistent_start(4, [5, 4, 5]) == [2, 3, 1, 4]:
-    print('4. success')
-else:
-    print('4. failure')
-
-
-# n=4 — no valid sequence
-if find_consistent_start(4, [3, 5, 4]) == []:
-    print('5. success')
-else:
-    print('5. failure')
-
-
-# n=5 — non-trivial permutation
-if find_consistent_start(5, [4, 6, 7, 6]) == [3, 1, 5, 2, 4]:
-    print('6. success')
-else:
-    print('6. failure')
-
-
-# b values that push a element out of [1, N] immediately
-if find_consistent_start(3, [1, 1]) == []:
-    print('7. success')
-else:
-    print('7. failure')
-
-
+edges = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7)]
+queries = [(4, 7, "H"), (4, 6, "H"), (4, 4, "H"), (6, 6, "H"), (4, 6, "G"), (5, 5, "G")]
+check("1 (six queries)", milk_visits(7, "GHHGHGG", edges, queries), "110010")
+check("2 (single query, endpoint breed matches)",
+      milk_visits(7, "GHHGHGG", edges, [(4, 7, "G")]), "1")
+check("3 (chain, all same breed)",
+      milk_visits(3, "HHH", [(1, 2), (2, 3)], [(1, 3, "H"), (1, 3, "G")]), "10")
