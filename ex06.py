@@ -1,32 +1,44 @@
 """
-Two-Colorable Graph — Level 4
+Longest Wait at the Convention — Level 5
 
-You are given n nodes labeled 0..n-1 and a list of undirected edges. Return True if
-the graph is bipartite: you can color every node one of two colors so that no edge
-connects two nodes of the same color. (Equivalently: the group can be split into
-two teams with every edge going between the teams.)
+There is ONE feeding station. You are given cows as a list of (arrival, duration)
+tuples; a cow's SENIORITY is its index in this input list (index 0 is the MOST
+senior). The station serves one cow at a time. Whenever the station is free, among
+all cows that have arrived and not yet eaten it serves the MOST SENIOR one (the
+smallest index); that cow eats for its `duration`, occupying the station. If no
+cow has arrived yet, time jumps forward to the next arrival. A cow's wait is
+(time it starts eating) - (its arrival time). Return the MAXIMUM wait over all
+cows.
 
-Flood each component while assigning colors: give the start color 0, and give each
-neighbor the OPPOSITE color of the node you came from (1 - c). Use a color map that
-doubles as the visited set. If you ever reach an already-colored neighbor whose
-color equals the current node's color, an edge joins two same-colored nodes, so
-return False. Every component must be checked (loop over all nodes).
+This is the USACO-Silver "Convention II" simulation. Sort the cows by
+(arrival, seniority). Keep a min-heap of waiting cows keyed by (seniority, ...)
+so heappop always yields the most senior waiter. Track `now` (the time the station
+becomes free). Loop while cows remain unfed or the heap is non-empty:
+  - if the heap has waiters, pop the most senior, update the max wait with
+    now - arrival, then advance now by that cow's duration;
+  - else jump now forward to the next unprocessed cow's arrival;
+  - then push every not-yet-queued cow whose arrival <= now onto the heap.
+
+Store each cow on the heap as (seniority, arrival, duration) so heap ordering is
+by seniority and the payload never needs an ambiguous comparison.
 
 Examples:
-  is_bipartite(4, [(0,1),(1,2),(2,3),(3,0)]) → True   (4-cycle: colorable)
-  is_bipartite(3, [(0,1),(1,2),(2,0)])       → False  (triangle: odd cycle)
-  is_bipartite(2, [(0,1)])                    → True
-  is_bipartite(5, [(0,1),(2,3),(3,4),(4,2)])  → False  (component 2-3-4 is a triangle)
-  is_bipartite(3, [])                          → True   (no edges)
+  longest_wait([(1, 5), (2, 3), (3, 2)]) → 6
+      # cow0 eats [1,6) wait 0; cow1 eats [6,9) wait 4; cow2 eats [9,11) wait 6
+  longest_wait([(5, 10)])                → 0
+  longest_wait([(1, 10), (2, 1), (3, 1)]) → 9
+  longest_wait([(0, 2), (0, 2), (0, 2)]) → 4
 
 Constraints:
-  - 1 <= n <= 1000
-  - edges are undirected; nodes are 0..n-1
-  - use flood fill that assigns alternating colors and detects a clash
+  - 1 <= len(cows) <= 100_000
+  - arrival, duration are non-negative integers
+  - O(n log n) time
 """
 
+import heapq
 
-def is_bipartite(n: int, edges: list[tuple[int, int]]) -> bool:
+
+def longest_wait(cows: list[tuple[int, int]]) -> int:
     # your solution here
     pass
 
@@ -39,9 +51,7 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1 (even cycle)", is_bipartite(4, [(0, 1), (1, 2), (2, 3), (3, 0)]), True)
-check("2 (triangle)", is_bipartite(3, [(0, 1), (1, 2), (2, 0)]), False)
-check("3 (single edge)", is_bipartite(2, [(0, 1)]), True)
-check("4 (triangle in a component)",
-      is_bipartite(5, [(0, 1), (2, 3), (3, 4), (4, 2)]), False)
-check("5 (no edges)", is_bipartite(3, []), True)
+check("1", longest_wait([(1, 5), (2, 3), (3, 2)]), 6)
+check("2 (edge: single cow)", longest_wait([(5, 10)]), 0)
+check("3 (senior blocks others)", longest_wait([(1, 10), (2, 1), (3, 1)]), 9)
+check("4 (all arrive together)", longest_wait([(0, 2), (0, 2), (0, 2)]), 4)

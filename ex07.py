@@ -1,45 +1,33 @@
 """
-Milk Visits — Level 5 (Silver)
+Hub Station — Level 5
 
-There are n farms numbered 1..n connected by n-1 roads that form a TREE (every
-pair of farms is joined by exactly one simple path). Each farm has one cow breed,
-given by the string `breeds`, where breeds[i-1] is the breed on farm i. You are
-given a list of queries; each query is a tuple (a, b, c) asking: does the unique
-path from farm a to farm b (including both endpoints) contain at least one farm
-whose breed is the character c? Return a string of '1' (yes) and '0' (no), one
-character per query in order.
+A factory has n stations numbered 1..n connected by directed conveyor belts. Each
+belt is a pair (a, b) meaning boxes can move directly from station a to station b.
+A station s is a "hub" if every station in the factory (including s) is reachable
+from s by following belts. Return the smallest-numbered hub, or -1 if none exists.
 
-Approach (flood fill): the tree splits into connected components of farms that
-share a breed — flood from each unlabeled farm, recursing only into neighbors with
-the SAME breed, and stamp every farm with a component id. A path stays inside one
-component only when both endpoints are in the SAME single-breed component; then it
-is happy exactly when that component's breed is c. If the endpoints are in
-DIFFERENT components the path crosses a breed boundary. (You may instead answer
-each query by walking the unique path directly with a flood fill and checking the
-breeds along it — both are on-topic.)
+This is the USACO "Factory" pattern (Bronze): run a BFS from each station and check
+whether it reaches all n stations. Build the adjacency dict once, then reuse the
+BFS-with-visited template from the previous exercise for each candidate start.
+With n small, "BFS from every node" is fast enough.
 
 Examples:
-  n = 7
-  breeds = "GHHGHGG"                      # farm1 G, farm2 H, farm3 H, farm4 G, ...
-  edges  = [(1,2),(1,3),(2,4),(2,5),(3,6),(3,7)]
-  queries = [(4,7,'H'),(4,6,'H'),(4,4,'H'),(6,6,'H'),(4,6,'G'),(5,5,'G')]
-  milk_visits(n, breeds, edges, queries) → "110010"
-
-  Explanation of a few:
-    (4,4,'H'): path is just farm 4 (breed G), no H            → 0
-    (6,6,'H'): path is just farm 6 (breed G), no H            → 0
-    (5,5,'G'): path is just farm 5 (breed H), no G            → 0
-    (4,7,'H'): path 4-2-1-3-7 passes farm 2 (H)               → 1
+  hub_station(3, [(1, 2), (1, 3)])           → 1    # 1 reaches 1,2,3
+  hub_station(3, [(1, 2), (2, 3), (3, 1)])   → 1    # cycle: every node reaches all
+  hub_station(2, [])                         → -1   # neither reaches the other
+  hub_station(1, [])                         → 1    # the lone station reaches "all"
+  hub_station(4, [(1, 2), (2, 3), (2, 4)])   → 1
 
 Constraints:
-  - 1 <= n <= 1000, edges form a tree on farms 1..n
-  - len(breeds) == n
-  - use flood fill (component labeling, or a per-query path walk)
+  - 1 <= n <= 1000
+  - edges are directed; there may be cycles
+  - O(n * (n + e)) time is acceptable
 """
 
+from collections import deque
 
-def milk_visits(n: int, breeds: str, edges: list[tuple[int, int]],
-                queries: list[tuple[int, int, str]]) -> str:
+
+def hub_station(n: int, edges: list[tuple[int, int]]) -> int:
     # your solution here
     pass
 
@@ -52,10 +40,8 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-edges = [(1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7)]
-queries = [(4, 7, "H"), (4, 6, "H"), (4, 4, "H"), (6, 6, "H"), (4, 6, "G"), (5, 5, "G")]
-check("1 (six queries)", milk_visits(7, "GHHGHGG", edges, queries), "110010")
-check("2 (single query, endpoint breed matches)",
-      milk_visits(7, "GHHGHGG", edges, [(4, 7, "G")]), "1")
-check("3 (chain, all same breed)",
-      milk_visits(3, "HHH", [(1, 2), (2, 3)], [(1, 3, "H"), (1, 3, "G")]), "10")
+check("1", hub_station(3, [(1, 2), (1, 3)]), 1)
+check("2 (cycle)", hub_station(3, [(1, 2), (2, 3), (3, 1)]), 1)
+check("3 (no hub)", hub_station(2, []), -1)
+check("4 (edge: single station)", hub_station(1, []), 1)
+check("5 (branching)", hub_station(4, [(1, 2), (2, 3), (2, 4)]), 1)

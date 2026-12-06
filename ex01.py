@@ -1,33 +1,28 @@
 """
-Region Size — Level 1
+k Smallest — Level 1
 
-Given a grid (a list of lists of values) and a starting cell (r, c), return the
-number of cells in the connected region that contains (r, c). Two cells belong to
-the same region if they hold the SAME value and are adjacent up, down, left, or
-right (not diagonally).
+Given a list of integers and an integer k, return the k smallest values in
+ASCENDING order. If k is 0 return an empty list; if k is larger than the list,
+return all values sorted ascending.
 
-This is your first flood fill: mark the start visited, then recurse into each of
-the four neighbors that is in bounds, holds the same value as the start, and has
-not been visited. Return 1 (for the current cell) plus the sizes returned by the
-recursive calls.
+Use a heap: heapify the list, then heappop k times (guarding k against the list
+length). Do NOT just call sorted(nums)[:k] — the point is to practice heapq.
 
 Examples:
-  grid = [[1, 1, 0],
-          [1, 0, 0],
-          [0, 0, 1]]
-  region_size(grid, 0, 0) → 3    (the three connected 1s in the top-left)
-  region_size(grid, 2, 2) → 1    (the lone 1 in the bottom-right)
-  region_size([[5]], 0, 0)       → 1
-  region_size([[7, 7], [7, 7]], 0, 0) → 4
+  k_smallest([5, 1, 3, 2, 4], 3) → [1, 2, 3]
+  k_smallest([5, 1, 3, 2, 4], 0) → []
+  k_smallest([9], 1)             → [9]
+  k_smallest([3, 1, 2], 5)       → [1, 2, 3]   # k > len -> all
 
 Constraints:
-  - 1 <= rows, cols <= 50
-  - (r, c) is always a valid cell
-  - use recursive flood fill with a visited set or matrix
+  - 0 <= k, len(nums) <= 100_000
+  - O(n + k log n) time
 """
 
+import heapq
 
-def region_size(grid: list[list], r: int, c: int) -> int:
+
+def k_smallest(nums: list[int], k: int) -> list[int]:
     # your solution here
     pass
 
@@ -40,8 +35,7 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-g = [[1, 1, 0], [1, 0, 0], [0, 0, 1]]
-check("1 (top-left blob)", region_size(g, 0, 0), 3)
-check("2 (lone cell)", region_size(g, 2, 2), 1)
-check("3 (edge: 1x1)", region_size([[5]], 0, 0), 1)
-check("4 (whole grid one region)", region_size([[7, 7], [7, 7]], 0, 0), 4)
+check("1", k_smallest([5, 1, 3, 2, 4], 3), [1, 2, 3])
+check("2 (edge: k=0)", k_smallest([5, 1, 3, 2, 4], 0), [])
+check("3 (edge: single)", k_smallest([9], 1), [9])
+check("4 (k > len)", k_smallest([3, 1, 2], 5), [1, 2, 3])

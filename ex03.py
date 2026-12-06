@@ -1,29 +1,30 @@
 """
-Largest Island — Level 2
+k-th Largest Element — Level 3
 
-Given a grid of 0s (water) and 1s (land), return the size (number of cells) of the
-largest island. An island is a maximal group of 1s connected up, down, left, or
-right. If there is no land at all, return 0.
+Given a list of integers and an integer k (1 <= k <= len(nums)), return the k-th
+largest value. Note this is the k-th largest by RANK, so duplicates count: in
+[7, 7, 7] the 2nd largest is 7.
 
-Same outer scan as counting islands, but instead of counting components, have each
-flood fill RETURN its size (1 for the current cell plus the sizes of its recursive
-calls) and keep the maximum over all islands.
+Do it with a size-k MIN-heap: push each value, and whenever the heap grows past
+size k, pop the smallest. The heap then always holds the k largest values seen so
+far, and its root h[0] — the smallest of those k — is the k-th largest overall.
+This is O(n log k), cheaper than sorting when k is small.
 
 Examples:
-  largest_island([[1,0,1],
-                  [1,0,0],
-                  [1,1,0]]) → 4    (the left-side island has 4 cells)
-  largest_island([[0,0],[0,0]]) → 0
-  largest_island([[1,1],[0,1]]) → 3
+  kth_largest([3, 2, 1, 5, 6, 4], 2)             → 5
+  kth_largest([3, 2, 3, 1, 2, 4, 5, 5, 6], 4)    → 4
+  kth_largest([1], 1)                            → 1
+  kth_largest([7, 7, 7], 2)                      → 7
 
 Constraints:
-  - 1 <= rows, cols <= 50
-  - each cell is 0 or 1
-  - use a size-returning flood fill + an outer scan
+  - 1 <= k <= len(nums) <= 100_000
+  - O(n log k) time
 """
 
+import heapq
 
-def largest_island(grid: list[list[int]]) -> int:
+
+def kth_largest(nums: list[int], k: int) -> int:
     # your solution here
     pass
 
@@ -36,6 +37,7 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1 (biggest is 4)", largest_island([[1, 0, 1], [1, 0, 0], [1, 1, 0]]), 4)
-check("2 (no land)", largest_island([[0, 0], [0, 0]]), 0)
-check("3 (L-shape of 3)", largest_island([[1, 1], [0, 1]]), 3)
+check("1", kth_largest([3, 2, 1, 5, 6, 4], 2), 5)
+check("2", kth_largest([3, 2, 3, 1, 2, 4, 5, 5, 6], 4), 4)
+check("3 (edge: single)", kth_largest([1], 1), 1)
+check("4 (duplicates count)", kth_largest([7, 7, 7], 2), 7)

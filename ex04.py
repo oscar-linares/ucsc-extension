@@ -1,33 +1,32 @@
 """
-Count Regions of Any Color — Level 3
+Merge k Sorted Lists — Level 3
 
-Given a grid of arbitrary values (ints or characters), return how many maximal
-regions it contains. A region is a group of cells that all hold the SAME value and
-are connected up, down, left, or right. Unlike counting islands, every value
-counts — the whole grid is partitioned into regions.
+You are given a list of lists, each already sorted in ascending order. Merge them
+into a single ascending list and return it. Some inner lists may be empty; the
+outer list may be empty.
 
-The wrinkle over island counting: a region is defined by "equal to my neighbor",
-not "equal to 1". Start a new region at every unvisited cell (whatever its value),
-and when you flood, recurse only into neighbors that share THIS region's value
-(grid[nr][nc] == grid[r][c]).
+Use a heap holding one "cursor" per non-empty list as a tuple
+(value, list_index, element_index). Pop the smallest, append its value, then push
+the next element from THAT SAME list. The list_index is a tie-breaker so equal
+values never force a comparison of anything ambiguous, and the heap never holds
+more than k items.
 
 Examples:
-  count_regions([[1,1,2],
-                 [1,2,2],
-                 [3,3,2]]) → 3    (the 1s, the 2s, the 3s)
-  count_regions([[5]]) → 1
-  count_regions([["A","B"],
-                 ["B","A"]]) → 4  (four singletons; equal values touch only diagonally)
-  count_regions([[1,1],[1,1]]) → 1
+  merge_sorted_lists([[1, 4, 5], [1, 3, 4], [2, 6]]) → [1, 1, 2, 3, 4, 4, 5, 6]
+  merge_sorted_lists([])                             → []
+  merge_sorted_lists([[]])                           → []
+  merge_sorted_lists([[1], [0]])                     → [0, 1]
 
 Constraints:
-  - 1 <= rows, cols <= 50
-  - values compare with ==
-  - use flood fill (same-value neighbors) + an outer scan over every cell
+  - total number of elements across all lists <= 100_000
+  - each inner list is sorted ascending
+  - O(total log k) time, where k = number of lists
 """
 
+import heapq
 
-def count_regions(grid: list[list]) -> int:
+
+def merge_sorted_lists(lists: list[list[int]]) -> list[int]:
     # your solution here
     pass
 
@@ -40,7 +39,8 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1 (three values)", count_regions([[1, 1, 2], [1, 2, 2], [3, 3, 2]]), 3)
-check("2 (edge: 1x1)", count_regions([[5]]), 1)
-check("3 (checkerboard)", count_regions([["A", "B"], ["B", "A"]]), 4)
-check("4 (single region)", count_regions([[1, 1], [1, 1]]), 1)
+check("1", merge_sorted_lists([[1, 4, 5], [1, 3, 4], [2, 6]]), [1, 1, 2, 3, 4, 4, 5, 6])
+check("2 (edge: no lists)", merge_sorted_lists([]), [])
+check("3 (edge: one empty list)", merge_sorted_lists([[]]), [])
+check("4 (out of order fronts)", merge_sorted_lists([[1], [0]]), [0, 1])
+check("5 (single list)", merge_sorted_lists([[1, 2, 3]]), [1, 2, 3])

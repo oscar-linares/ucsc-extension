@@ -1,30 +1,28 @@
 """
-Count Islands — Level 2
+k Largest — Level 2
 
-Given a grid of 0s (water) and 1s (land), return how many islands it contains. An
-island is a maximal group of 1s connected up, down, left, or right (not
-diagonally).
+Given a list of integers and an integer k, return the k largest values in
+DESCENDING order. If k is 0 return an empty list; if k exceeds the list length,
+return all values sorted descending.
 
-This is the outer-scan pattern: walk every cell; each time you meet a land cell
-that has not been visited, that is a new island — count it, then flood-fill from
-it to mark all of its land so you never count the same island twice.
+heapq only builds MIN-heaps, so use the negation trick: push -x for every x, pop
+the (negated) minimum, and negate it back. Guard k against the list length.
 
 Examples:
-  count_islands([[1,0,1],
-                 [0,0,0],
-                 [1,1,0]]) → 3
-  count_islands([[0,0],[0,0]]) → 0
-  count_islands([[1,1],[1,1]]) → 1
-  count_islands([[1,0,1,0,1]]) → 3
+  k_largest([5, 1, 3, 2, 4], 2) → [5, 4]
+  k_largest([5, 1, 3, 2, 4], 0) → []
+  k_largest([7], 3)             → [7]
+  k_largest([1, 2, 3, 4], 4)    → [4, 3, 2, 1]
 
 Constraints:
-  - 1 <= rows, cols <= 50
-  - each cell is 0 or 1
-  - use flood fill + an outer scan over all cells
+  - 0 <= k, len(nums) <= 100_000
+  - O(n + k log n) time
 """
 
+import heapq
 
-def count_islands(grid: list[list[int]]) -> int:
+
+def k_largest(nums: list[int], k: int) -> list[int]:
     # your solution here
     pass
 
@@ -37,7 +35,7 @@ def check(label, got, expected):
         print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
-check("1 (three islands)", count_islands([[1, 0, 1], [0, 0, 0], [1, 1, 0]]), 3)
-check("2 (all water)", count_islands([[0, 0], [0, 0]]), 0)
-check("3 (all one island)", count_islands([[1, 1], [1, 1]]), 1)
-check("4 (single row)", count_islands([[1, 0, 1, 0, 1]]), 3)
+check("1", k_largest([5, 1, 3, 2, 4], 2), [5, 4])
+check("2 (edge: k=0)", k_largest([5, 1, 3, 2, 4], 0), [])
+check("3 (edge: single)", k_largest([7], 3), [7])
+check("4 (k = len)", k_largest([1, 2, 3, 4], 4), [4, 3, 2, 1])
