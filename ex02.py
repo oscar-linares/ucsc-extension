@@ -1,72 +1,48 @@
 """
-Search Range — Level 2
+First Duplicate — Level 2
 
-Given a sorted list of integers (which may contain duplicates) and a target
-value, return a tuple (first_index, last_index) representing the first and
-last positions where the target appears.
+Given a list of items, return the first item that has already been seen earlier
+in the list — that is, the element whose SECOND occurrence appears earliest. If
+no element repeats, return None.
 
-If the target is not present in the list, return (-1, -1).
-
-Use bisect to solve this efficiently in O(log n).
+The "seen set" pattern: walk left to right, keep a set of everything seen so far.
+The first time you meet an element that is already in the set, that is your
+answer. Membership testing in a set is O(1), so the whole scan is O(n).
 
 Examples:
-  search_range([1, 3, 3, 3, 5, 7], 3) → (1, 3)
-  search_range([1, 2, 3], 4)          → (-1, -1)
-  search_range([5], 5)                → (0, 0)
+  first_duplicate([1, 2, 3, 2, 1]) → 2     # 2 repeats (index 3) before 1 (index 4)
+  first_duplicate(['a', 'b', 'c']) → None
+  first_duplicate([4, 4])          → 4
+  first_duplicate([1, 2, 3, 1, 2]) → 1
 
 Constraints:
-  - arr is sorted in ascending order; duplicates are allowed
-  - len(arr) can be 0
-  - Return (-1, -1) if target is absent
+  - len(items) <= 10_000
+  - every element is hashable
+  - O(n) time
 """
 
-import bisect
 
-
-def search_range(arr: list[int], target: int) -> tuple[int, int]:
+def first_duplicate(items: list):
     # your solution here
-    left_index = bisect.bisect_left(arr, target)
-    right_index = bisect.bisect_right(arr, target)
+    seen_set = set()
+    for item in items:
+        if item in seen_set:
+            return item
+        else:
+            seen_set.add(item)
 
-    if left_index > (len(arr) - 1):
-        return (-1, -1)
-    else:
-        return(left_index, right_index - 1)
+    return None
+
 
 # --- tests ---
-if search_range([1, 3, 3, 3, 5, 7], 3) == (1, 3):
-    print('1. success')
-else:
-    print('1. failure')
-
-if search_range([1, 2, 3], 4) == (-1, -1):
-    print('2. success')
-else:
-    print('2. failure')
-
-if search_range([5], 5) == (0, 0):
-    print('3. success')
-else:
-    print('3. failure')
-
-if search_range([1, 1, 1, 1], 1) == (0, 3):
-    print('4. success')
-else:
-    print('4. failure')
-
-if search_range([], 7) == (-1, -1):
-    print('5. success')
-else:
-    print('5. failure')
-
-if search_range([1, 2, 3, 4, 5], 1) == (0, 0):
-    print('6. success')
-else:
-    print('6. failure')
-
-if search_range([1, 2, 3, 4, 5], 5) == (4, 4):
-    print('7. success')
-else:
-    print('7. failure')
+def check(label, got, expected):
+    if got == expected:
+        print(f"{label}: PASS")
+    else:
+        print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
+check("1", first_duplicate([1, 2, 3, 2, 1]), 2)
+check("2 (no dup)", first_duplicate(["a", "b", "c"]), None)
+check("3 (immediate)", first_duplicate([4, 4]), 4)
+check("4", first_duplicate([1, 2, 3, 1, 2]), 1)

@@ -1,75 +1,36 @@
 """
-Binary Search — Level 1
+Count Unique — Level 1
 
-Given a sorted list of distinct integers and a target value, return the INDEX
-of the target in the list. If the target is not present, return -1.
-
-You MUST implement this using the manual lo/hi/mid template. Do NOT use
-bisect, list.index(), or the `in` operator.
+Given a list of items, return the number of DISTINCT items it contains.
+Duplicates are counted once. An empty list has zero distinct items.
 
 Examples:
-  binary_search([1, 3, 5, 7, 9], 7) → 3
-  binary_search([1, 3, 5, 7, 9], 4) → -1
+  count_unique([1, 2, 2, 3, 3, 3]) → 3
+  count_unique([])                 → 0
+  count_unique(['a', 'a', 'a'])    → 1
+  count_unique([5])                → 1
 
 Constraints:
-  - arr is sorted in ascending order with no duplicates
-  - len(arr) can be 0 (empty list)
-  - All values fit in a standard Python int
+  - len(items) <= 10_000
+  - every element is hashable
+  - O(n) time
 """
 
 
-def binary_search(arr: list[int], target: int) -> int:
+def count_unique(items: list) -> int:
     # your solution here
-    lo = 0
-    hi = len(arr) - 1
-
-    arr.sort()
-
-    # binary search: for a sorted list split in the middel, check if the target equal mids, if so return value
-    while hi >= lo:
-
-        mid = (lo + hi) // 2
-        # print(arr[mid])
-
-        if arr[mid] == target:
-            return mid
-        elif target < arr[mid]:
-            hi = mid - 1
-        else:
-            lo = mid + 1
-
-    return -1
+    return len(set(items))
 
 
 # --- tests ---
-if binary_search([1, 3, 5, 7, 9], 7) == 3:
-    print('1. success')
-else:
-    print('1. failure')
-
-if binary_search([1, 3, 5, 7, 9], 4) == -1:
-    print('2. success')
-else:
-    print('2. failure')
-
-if binary_search([], 5) == -1:
-    print('3. success')
-else:
-    print('3. failure')
-
-if binary_search([42], 42) == 0:
-    print('4. success')
-else:
-    print('4. failure')
-
-if binary_search([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1) == 0:
-    print('5. success')
-else:
-    print('5. failure')
-
-if binary_search([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 10) == 9:
-    print('6. success')
-else:
-    print('6. failure')
+def check(label, got, expected):
+    if got == expected:
+        print(f"{label}: PASS")
+    else:
+        print(f"{label}: FAIL  |  got: {got!r}  |  expected: {expected!r}")
 
 
+check("1", count_unique([1, 2, 2, 3, 3, 3]), 3)
+check("2 (edge: empty)", count_unique([]), 0)
+check("3 (all same)", count_unique(["a", "a", "a"]), 1)
+check("4 (edge: single)", count_unique([5]), 1)
