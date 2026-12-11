@@ -24,8 +24,15 @@ Constraints:
 
 
 def count_grid_paths(rows: int, cols: int) -> int:
-    # your solution here
-    pass
+    # your solution here 
+    # rows and cols represent the reminder rows or columns, once there is only one remaining row or col
+    # the only option is to move across the corresponding col or row
+    if rows == 1 or cols == 1:
+      return 1
+    elif rows < 1 or cols > 12:
+      return 0
+    else:
+      return count_grid_paths(rows-1, cols) + count_grid_paths(rows, cols-1)
 
 
 # --- tests ---

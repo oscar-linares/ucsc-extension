@@ -27,8 +27,24 @@ Constraints:
 
 def count_paths(grid: list[list[int]]) -> int:
     # your solution here
-    pass
-
+    R, C = len(grid), len(grid[0]) 
+    
+    def walk(r, c): 
+      # base case: get to the end
+      if r == (R - 1) and c == (C - 1):
+        return 1
+      # constraints
+      elif (r >= R) or (c >= C):
+        return 0
+      # obastacle
+      elif grid[r][c] == 1:
+        return 0
+      # recursion: test moving one step right or down
+      else:
+        return walk(r+1, c) + walk(r, c+1)
+      
+    # start at the top
+    return walk(0, 0)
 
 # --- tests ---
 def check(label, got, expected):

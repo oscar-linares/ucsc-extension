@@ -32,8 +32,30 @@ Constraints:
 
 def count_hop_paths(grid: list[list]) -> int:
     # your solution here
-    pass
+    R, C  = len(grid), len(grid[0])
 
+    
+    def jump(r, c):
+        total = 0
+        
+        # base case: last bottom-right cell
+        if r == R - 1 and c == C - 1:
+            return 1
+        # contraints
+        elif (r >= R) or (c >= C):
+            return 0
+        # recursive loop
+        else:
+        # jump has to be strictly further down or right, hence why the loop starts at r+1 and c+1
+            for nr in range(r+1, R):
+                for nc in range(c+1, C):
+                    if grid[nr][nc] != grid[r][c]:
+                        total += jump(nr, nc)
+            
+            return total
+                
+    # start from the top right
+    return jump(0, 0)
 
 # --- tests ---
 def check(label, got, expected):
@@ -47,5 +69,4 @@ check("1 (edge: 1x1)", count_hop_paths([[1]]), 1)
 check("2 (goal same value as start)", count_hop_paths([[1, 2], [3, 1]]), 0)
 check("3 (one direct jump)", count_hop_paths([[1, 2], [2, 3]]), 1)
 check("4 (3x3 ints)", count_hop_paths([[1, 2, 3], [4, 5, 6], [7, 8, 1]]), 1)
-check("5 (diagonal same, blocked)",
-      count_hop_paths([["A", "B", "B"], ["B", "A", "B"], ["B", "B", "A"]]), 0)
+check("5 (diagonal same, blocked)", count_hop_paths([["A", "B", "B"], ["B", "A", "B"], ["B", "B", "A"]]), 0)

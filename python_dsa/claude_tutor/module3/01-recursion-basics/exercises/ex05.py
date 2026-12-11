@@ -28,7 +28,12 @@ Constraints:
 
 def count_stairs(n: int) -> int:
     # your solution here
-    pass
+    if n == 0:
+        return 1
+    elif n < 0:
+        return 0
+    else:
+        return count_stairs(n-1) + count_stairs(n-2)
 
 
 # --- tests ---
