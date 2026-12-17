@@ -1,123 +1,330 @@
 # Sorting
 
-## The Core Idea
+## 1. Two Ways to Sort in Python
 
-An event organizer could search a pile of sign-up cards every time they need to know who arrives next. Put the cards in arrival order once, and each next decision is nearby. Sorting pays for itself when the order makes the rest of the work easier.
+Python gives you two built-in tools for sorting:
 
-## 1. Choose which copy to rearrange
+| Function | What it does | Returns |
+|---|---|---|
+| `sorted(iterable)` | Creates a **new** sorted list | A new list |
+| `list.sort()` | Sorts the list **in place** | `None` |
 
-Keep the original sign-up sheet if its arrival order matters. Make a sorted copy for the new task. If the original sheet can be reordered, sort the list directly.
-
-```python
-arrival_minutes = [15, 4, 9]
-ordered_minutes = sorted(arrival_minutes)
-assert ordered_minutes == [4, 9, 15]
-assert arrival_minutes == [15, 4, 9]
-
-arrival_minutes.sort(reverse=True)
-assert arrival_minutes == [15, 9, 4]
-```
-
-`list.sort()` updates the list and returns `None`. `sorted(...)` returns a new list and accepts any iterable. Python sorting takes O(n log n) comparisons in the worst case.
-
-## 2. Write the rule you would put on a scorecard
-
-Imagine ranking contestants by higher score first. If two contestants tie, put the alphabetically earlier name first. Sort using a pair of labels. The first label decides the winner unless it ties, then the second label decides.
+Both use **Timsort** under the hood — time complexity is **O(n log n)** in all cases.
 
 ```python
-def ranking_key(contestant):
-    name, score = contestant
-    score_order = -score
-    return score_order, name
+numbers = [3, 1, 4, 1, 5, 9, 2, 6]
 
+# sorted() — original is unchanged
+result = sorted(numbers)
+print(result)   # [1, 1, 2, 3, 4, 5, 6, 9]
+print(numbers)  # [3, 1, 4, 1, 5, 9, 2, 6]  ← untouched
 
-contestants = [("Mina", 82), ("Omar", 90), ("Ada", 90)]
-ranked = sorted(contestants, key=ranking_key)
-assert ranked == [("Ada", 90), ("Omar", 90), ("Mina", 82)]
+# .sort() — modifies in place
+numbers.sort()
+print(numbers)  # [1, 1, 2, 3, 4, 5, 6, 9]  ← changed
 ```
 
-Scores 90 and 82 become −90 and −82, so 90 comes first in ascending key order. Both top contestants have the same first label, so Ada comes before Omar. A named key function lets you read the rule next to the field names. A short key like `key=len` works when the rule already has a clear name. A lambda such as `key=lambda name: name.lower()` is another way to supply a one-expression key.
+**Rule of thumb:** use `sorted()` when you want to keep the original; use `.sort()` when you don't.
 
-### Decide what ties should keep
+### The `None` Trap
 
-If equally urgent orders should remain in arrival order, give them the same key. Python sorting is **stable**, so equal keys keep their original order. This also makes two-pass sorting possible. Sort by the tie-break first, then make the main sort stable across those ties.
+`.sort()` returns `None`, not the sorted list. This is one of the most common bugs in Python:
 
 ```python
-orders = [("first", 2), ("second", 1), ("third", 2)]
+# WRONG — lst is now None
+lst = [3, 1, 2]
+lst = lst.sort()   # sort() returns None!
+print(lst)         # None  ← silent disaster
 
+# CORRECT
+lst = [3, 1, 2]
+lst.sort()
+print(lst)         # [1, 2, 3]
 
-def order_priority(order):
-    label, priority = order
-    return priority
-
-
-prioritized = sorted(orders, key=order_priority)
-assert prioritized == [("second", 1), ("first", 2), ("third", 2)]
+# ALSO CORRECT (if you need a new list)
+lst = [3, 1, 2]
+sorted_lst = sorted(lst)
 ```
 
-## 3. Sort, then make nearby decisions
+---
 
-### Spot overlapping bookings
+## 2. Reverse Order
 
-Arrange bookings by start time. Compare the next start with the current booking's end. If they overlap, you have a conflict. If they are separate, nothing starting later can overlap the current booking.
+Add `reverse=True` to either form:
 
 ```python
-def has_booking_conflict(bookings):
-    # Each booking is (start, end), with start < end.
-    by_start = sorted(bookings)
+numbers = [3, 1, 4, 1, 5]
 
-    for position in range(1, len(by_start)):
-        earlier_start, earlier_end = by_start[position - 1]
-        next_start, next_end = by_start[position]
-        if next_start < earlier_end:
-            return True
+# Descending with sorted()
+print(sorted(numbers, reverse=True))   # [5, 4, 3, 1, 1]
 
-    return False
-
-
-assert has_booking_conflict([(10, 12), (3, 8), (0, 5)])
-assert not has_booking_conflict([(0, 5), (5, 7)])
+# Descending with .sort()
+numbers.sort(reverse=True)
+print(numbers)                          # [5, 4, 3, 1, 1]
 ```
 
-After sorting, the 3 o'clock booking starts while the 0-to-5 booking is still using the room. Arriving exactly when a booking ends is allowed. If a task asks for all conflicts, overlapping neighbors can be only part of the answer.
+This is cleaner and equivalent to sorting ascending then calling `.reverse()`.
 
-### Match two ordered lists
+---
 
-Assign each shelf a box by height while minimizing total absolute mismatch. If two assignments cross, swapping them to match shorter with shorter and taller with taller can only improve the total or leave it the same. For heights 2 and 7 and shelves 1 and 8, the ordered matching costs 1 + 1. Crossing the matches costs 6 + 6.
+## 3. The `key=` Parameter
+
+By default, Python sorts using **natural ordering**: numbers go smallest to largest, strings go lexicographic (dictionary order, case-sensitive).
+
+The `key=` parameter lets you control **what each element is compared by**. You pass a function; Python calls that function on each element to get its **sort key**, then sorts by those keys. The original elements are what end up in the result — only the *comparison* uses the key.
 
 ```python
-box_heights = [7, 2]
-shelf_heights = [1, 8]
-ordered_boxes = sorted(box_heights)
-ordered_shelves = sorted(shelf_heights)
-mismatch = 0
+words = ["banana", "fig", "apple", "kiwi"]
 
-for box_height, shelf_height in zip(ordered_boxes, ordered_shelves):
-    mismatch += abs(box_height - shelf_height)
+# Default: lexicographic
+sorted(words)                          # ['apple', 'banana', 'fig', 'kiwi']
 
-assert mismatch == 2
+# By length (shortest first)
+sorted(words, key=len)                 # ['fig', 'kiwi', 'apple', 'banana']
+
+# Case-insensitive alphabetical
+names = ["Charlie", "alice", "Bob"]
+sorted(names, key=str.lower)           # ['alice', 'Bob', 'Charlie']
+
+# By a field inside a tuple
+students = [("Alice", 90), ("Bob", 85), ("Charlie", 92)]
+sorted(students, key=lambda s: s[1])   # sort by score (index 1)
+# [('Bob', 85), ('Alice', 90), ('Charlie', 92)]
 ```
 
-This assumes equal list lengths and absolute differences. Other cost rules need their own argument for why pairing in order works.
+The key insight: **the elements themselves don't change, only how they're compared**.
 
-## When to Use This
+---
 
-- Put records in the order the question asks you to inspect them.
-- Make duplicates or overlapping intervals easier to encounter in one scan.
-- Carry original positions along with the records when you will need to refer back to them.
+## 4. Lambda Functions as Sort Keys
 
-## Worked Examples
+A **lambda** is a small, anonymous function you define inline. It's syntactic sugar — every lambda can be written as a `def`, and vice versa.
 
-### Order a short waiting list
+```python
+# These two are identical:
+key=lambda x: x[1]
 
-If two jobs have priority 1 and one has priority 2, put both priority-1 jobs first. If they arrived in the order X, Z, Y and X and Y have priority 1, stable sorting gives X, Y, Z. Their tie preserves the order they arrived in.
+def get_second(x):
+    return x[1]
+key=get_second
+```
 
-### Dry Runs Before Practice
+Use a lambda when the key function is simple enough to fit on one line and you won't need to reuse it anywhere else.
 
-- Rank `[("Jo", 9), ("Al", 9), ("Li", 10)]` with score descending and name ascending. Write the two keys for each record.
-- For bookings `[(6, 7), (1, 4), (3, 5)]`, point to the first overlap after sorting.
-- If two words have the same length, predict their order under `sorted(words, key=len)`.
+```python
+pairs = [(1, 5), (3, 2), (2, 8), (4, 1)]
 
-## Quick Reference
+# Sort by second element
+sorted(pairs, key=lambda x: x[1])
+# [(4, 1), (3, 2), (1, 5), (2, 8)]
 
-Choose the sorting key in words, decide what ties should do, and pick between a new sorted list and sorting the existing list.
+# Sort by sum of both elements
+sorted(pairs, key=lambda x: x[0] + x[1])
+# [(3, 2), (4, 1), (1, 5), (2, 8)]  → sums: 5, 3, 9, 5... actually 5,5,9,5
+# Let's verify: (1,5)→6, (3,2)→5, (2,8)→10, (4,1)→5
+# sorted by sum: (3,2)=5, (4,1)=5, (1,5)=6, (2,8)=10
+sorted(pairs, key=lambda x: x[0] + x[1])
+# [(3, 2), (4, 1), (1, 5), (2, 8)]
+
+# Sort strings by last character
+words = ["apple", "cat", "zebra", "ball"]
+sorted(words, key=lambda w: w[-1])
+# ['zebra', 'apple', 'ball', 'cat']  → last chars: a, t, a, l... 
+# sorted: zebra(a), apple(a), ball(l), cat(t)
+```
+
+---
+
+## 5. Multi-key Sorting
+
+**The most important pattern in competitive programming.**
+
+Return a **tuple** from your key function. Python compares tuples element by element, left to right — first element is the primary sort key, second is the tiebreaker, third breaks ties among ties, and so on.
+
+```python
+students = [("Alice", 90), ("Bob", 85), ("Charlie", 90), ("Diana", 80)]
+
+# Sort by score ascending, then by name ascending as tiebreaker
+sorted(students, key=lambda s: (s[1], s[0]))
+# [('Diana', 80), ('Bob', 85), ('Alice', 90), ('Charlie', 90)]
+# Alice and Charlie both have 90 → tiebroken alphabetically
+```
+
+### The Negation Trick (Ascending / Descending Mix)
+
+Python has no built-in way to sort one key ascending and another descending in a single pass. The solution: **negate numeric fields** to flip their order.
+
+```python
+# Sort by score DESCENDING, then by name ASCENDING
+sorted(students, key=lambda s: (-s[1], s[0]))
+# [('Alice', 90), ('Charlie', 90), ('Bob', 85), ('Diana', 80)]
+# -90 < -85 < -80, so highest score sorts first
+# Among the 90s: Alice < Charlie alphabetically
+```
+
+Why this works: negating a number flips its ordering. `-90 < -85` is true, so when sorting ascending by the negated value, 90 comes before 85.
+
+**Important**: the negation trick only works on numbers. For strings, you need a different approach (see stability below).
+
+---
+
+## 6. Sort Stability
+
+Python's sort is **stable**: when two elements have equal keys, their **original relative order is preserved**.
+
+```python
+records = [("Bob", 90), ("Alice", 90), ("Charlie", 90)]
+
+sorted(records, key=lambda r: r[1])
+# [('Bob', 90), ('Alice', 90), ('Charlie', 90)]
+# All have the same key (90), so they stay in original order: Bob, Alice, Charlie
+```
+
+Stability matters when you sort in **two passes**. This is called Schwartzian sort:
+
+1. Sort by the secondary key first.
+2. Then sort by the primary key.
+3. Equal primary keys preserve the secondary order from step 1.
+
+```python
+# Get names sorted by score DESC, with alphabetical tiebreaking
+names_scores = [("Charlie", 90), ("Alice", 90), ("Bob", 85)]
+
+# Step 1: sort by name ascending
+step1 = sorted(names_scores, key=lambda x: x[0])
+# [('Alice', 90), ('Bob', 85), ('Charlie', 90)]
+
+# Step 2: sort by score descending (stable — ties keep step 1's order)
+step2 = sorted(step1, key=lambda x: -x[1])
+# [('Alice', 90), ('Charlie', 90), ('Bob', 85)]
+# Alice and Charlie tied at 90; alphabetical from step 1 is preserved
+```
+
+In practice, the tuple key approach (Section 5) is cleaner and preferred when all keys are numeric. The two-pass approach is useful when mixing string and numeric ordering.
+
+---
+
+## 7. When to Sort — Problem Recognition
+
+A problem calls for sorting when you see any of these signals:
+
+| Signal | Example |
+|---|---|
+| "Process elements in order" | Schedule events by start time |
+| "Find the best combination" | Pair smallest with largest |
+| "Check if something is optimal" | Is this the cheapest option? |
+| "Find closest match" | Which value is nearest to X? |
+| "Need binary search" | (sorting is a prerequisite) |
+
+### The Pattern: Sort → Scan → Answer
+
+Many problems that look like they need O(n²) comparisons become O(n log n) + O(n) once you sort:
+
+```
+1. Sort the input by the relevant key         O(n log n)
+2. Scan through once, tracking what you need  O(n)
+3. Answer falls out at the end                O(1)
+```
+
+Once the data is ordered, adjacent elements become meaningful. You no longer need to compare every pair — you only compare neighbors.
+
+---
+
+## 8. Worked Examples
+
+### Example 1 — Level 1: Sort Words by Length
+
+**Problem:** Given a list of words, return them sorted by length (shortest first). For ties, sort alphabetically.
+
+**Thinking:** Write the length on each word card. Line the cards up shortest first. `date` and `kiwi` both have length 4, so use the words themselves to decide which of those two cards goes first.
+
+```python
+words = ["cherry", "fig", "apple", "kiwi", "date"]
+
+result = sorted(words, key=lambda w: (len(w), w))
+print(result)  # ['fig', 'date', 'kiwi', 'apple', 'cherry']
+```
+
+**Trace through the key for each word:**
+
+| Word | `len(w)` | `w` | Key tuple |
+|---|---|---|---|
+| "cherry" | 6 | "cherry" | (6, "cherry") |
+| "fig" | 3 | "fig" | (3, "fig") |
+| "apple" | 5 | "apple" | (5, "apple") |
+| "kiwi" | 4 | "kiwi" | (4, "kiwi") |
+| "date" | 4 | "date" | (4, "date") |
+
+Sorted tuples: `(3,"fig") < (4,"date") < (4,"kiwi") < (5,"apple") < (6,"cherry")`
+
+Python compares `(4,"date")` and `(4,"kiwi")`: first elements equal, so compare second: "date" < "kiwi" alphabetically. "date" wins.
+
+---
+
+### Example 2 — Level 2: Rank Students
+
+**Problem:** Given a list of (name, score) tuples, return them sorted by score descending. For tied scores, sort by name ascending.
+
+**Thinking:** Rank students the way you would on a scoreboard. Put the highest score first and use the alphabet to settle ties. Negating the scores lets an ascending sort put Alice's 92 ahead of the two 85s while names still sort A to Z.
+
+```python
+students = [("Diana", 85), ("Alice", 92), ("Bob", 85), ("Charlie", 78)]
+
+result = sorted(students, key=lambda s: (-s[1], s[0]))
+print(result)
+# [('Alice', 92), ('Bob', 85), ('Diana', 85), ('Charlie', 78)]
+```
+
+**Trace the keys:**
+
+| Student | Score | Key |
+|---|---|---|
+| ("Diana", 85) | 85 | (-85, "Diana") |
+| ("Alice", 92) | 92 | (-92, "Alice") |
+| ("Bob", 85) | 85 | (-85, "Bob") |
+| ("Charlie", 78) | 78 | (-78, "Charlie") |
+
+Sorted keys: `(-92,"Alice") < (-85,"Bob") < (-85,"Diana") < (-78,"Charlie")`
+
+`-92 < -85` because 92 is the highest score (negating flips descending to ascending). Among the 85s, `"Bob" < "Diana"` alphabetically.
+
+---
+
+### Example 3 — Level 3: Meeting Room Conflict Check
+
+**Problem:** Given a list of `(start, end)` intervals, determine if any two meetings overlap. Two meetings overlap if the start of one is strictly less than the end of the other.
+
+**Brute force approach (O(n²)):** Check every pair.
+
+```python
+intervals = [(0, 5), (3, 8), (10, 15)]
+
+# Check all pairs — O(n²)
+for i in range(len(intervals)):
+    for j in range(i + 1, len(intervals)):
+        a, b = intervals[i], intervals[j]
+        if a[0] < b[1] and b[0] < a[1]:  # overlap condition
+            print(f"Overlap: {a} and {b}")
+```
+
+**Smarter approach — sort first (O(n log n) + O(n)):**
+
+Picture the meetings laid out in start-time order. If the next meeting starts before the previous one ends, the room is double-booked. If two nonadjacent meetings overlap, the meeting immediately after the earlier one must also start before it ends. Checking neighbors is enough to spot whether a conflict exists.
+
+```python
+intervals = [(0, 5), (3, 8), (10, 15)]
+
+# Sort by start time
+sorted_intervals = sorted(intervals, key=lambda x: x[0])
+# [(0, 5), (3, 8), (10, 15)]
+
+# One linear scan
+for i in range(1, len(sorted_intervals)):
+    prev = sorted_intervals[i - 1]
+    curr = sorted_intervals[i]
+    if curr[0] < prev[1]:           # current start < previous end → overlap
+        print(f"Overlap: {prev} and {curr}")
+        break
+```
+
+**The key insight:** sorting reduced an O(n²) problem to O(n log n) + O(n). This "sort → linear scan" pattern appears constantly in algorithmic problems.
