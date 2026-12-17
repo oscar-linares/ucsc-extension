@@ -1,121 +1,315 @@
 # Binary Search
 
-## The Core Idea
+## 1. The Core Idea
 
-Look up a page number in an ordered binder. Open near the middle. If you land below the page you want, put the whole left side aside. After each check, the only pages that could still contain your answer are between the two markers you have left.
+**Linear search** scans every element from left to right until it finds the target — O(n).
 
-## 1. Search for an exact value
+**Binary search** requires one precondition: the input must be **sorted** (or must have a sorted *property*). In exchange, it eliminates half the remaining elements with every single comparison.
 
-Use two markers for the first and last indices that could still hold the target. If you land on the target, stop. Otherwise move the appropriate marker past the page you just checked. If the markers cross, every candidate is ruled out.
+> "Am I looking left of the middle, or right of the middle?"
+
+Result: **O(log n)** — the search space halves each step.
+
+---
+
+### Concrete trace — found
+
+Searching for **7** in `[1, 3, 5, 7, 9, 11, 13]`:
+
+```
+[1, 3, 5, 7, 9, 11, 13]
+         ^
+        mid = 7  →  found at index 3!
+```
+
+One comparison to find it in a 7-element list.
+
+---
+
+### Concrete trace — not found
+
+Searching for **6** in `[1, 3, 5, 7, 9, 11, 13]`:
+
+```
+Step 1: [1, 3, 5, 7, 9, 11, 13]   mid = 7,  6 < 7  → search LEFT half
+Step 2: [1, 3, 5]                  mid = 3,  6 > 3  → search RIGHT half
+Step 3: [5]                        mid = 5,  6 > 5  → search right → empty → NOT FOUND
+```
+
+Three comparisons on a 7-element list, versus up to 7 for linear search.
+
+---
+
+## 2. The Template — Manual Binary Search
 
 ```python
-def find_page(sorted_pages, wanted_page):
-    first_candidate = 0
-    last_candidate = len(sorted_pages) - 1
-
-    while first_candidate <= last_candidate:
-        middle = (first_candidate + last_candidate) // 2
-        page_at_middle = sorted_pages[middle]
-
-        if page_at_middle == wanted_page:
-            return middle
-        if page_at_middle < wanted_page:
-            first_candidate = middle + 1
+def binary_search(arr, target):
+    lo, hi = 0, len(arr) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if arr[mid] == target:
+            return mid       # found
+        elif arr[mid] < target:
+            lo = mid + 1     # target in right half
         else:
-            last_candidate = middle - 1
+            hi = mid - 1     # target in left half
+    return -1                # not found
+```
 
+**Line-by-line explanation:**
+
+| Line | What it does |
+|---|---|
+| `lo, hi = 0, len(arr) - 1` | The current search boundaries, **inclusive** on both ends |
+| `while lo <= hi` | Loop while there is at least one element left to examine |
+| `mid = (lo + hi) // 2` | Pick the midpoint (integer division rounds down) |
+| `arr[mid] == target` | Exact hit — return the index immediately |
+| `lo = mid + 1` | `arr[mid]` is too small; exclude it, search the right half |
+| `hi = mid - 1` | `arr[mid]` is too large; exclude it, search the left half |
+| `return -1` | `lo > hi` means the range is empty — target is not in the array |
+
+---
+
+## 3. The Off-by-One Danger
+
+This is where nearly every binary search bug lives. Two classic mistakes:
+
+### Bug 1: Wrong loop condition
+
+```python
+# WRONG
+while lo < hi:   # misses the case where the answer IS the last remaining element
+```
+
+If the target is the only element left, `lo == hi` and this loop exits without checking it. Always use `lo <= hi`.
+
+### Bug 2: Not excluding mid
+
+```python
+# WRONG
+lo = mid   # infinite loop when lo == hi!
+```
+
+If `lo == hi == mid` and `arr[mid] < target`, setting `lo = mid` leaves `lo` unchanged. The loop runs forever. Always write `lo = mid + 1` (and `hi = mid - 1`).
+
+### The golden rule
+
+> Always **exclude** `mid` from the next search range. Use `mid + 1` and `mid - 1`.
+
+---
+
+## 4. The bisect Module
+
+Python ships with a battle-tested binary search in `bisect` — no need to write the template yourself when you just need an index.
+
+```python
+import bisect
+
+arr = [1, 3, 5, 7, 9, 11]
+bisect.bisect_left(arr, 7)   # → 3  (index of 7, or where it would go)
+bisect.bisect_right(arr, 7)  # → 4  (index just after 7)
+```
+
+### Number-line diagram
+
+```
+arr:  [1,   3,   5,   7,   9,   11]
+idx:   0    1    2    3    4     5
+
+                      ↑
+           bisect_left(arr, 7) = 3
+           "insert 7 HERE to keep sorted"
+
+                           ↑
+           bisect_right(arr, 7) = 4
+           "insert 7 HERE (after all existing 7s)"
+```
+
+### Key properties
+
+| Function | Returns | When target is in arr |
+|---|---|---|
+| `bisect_left(arr, x)` | Leftmost valid insertion index | Index of the first occurrence |
+| `bisect_right(arr, x)` | Rightmost valid insertion index | Index one past the last occurrence |
+
+Both run on a **sorted** array in **O(log n)**.
+
+---
+
+## 5. Counting Elements in a Range
+
+The most common competitive-programming pattern using `bisect`:
+
+```python
+import bisect
+
+# How many elements in arr fall in the closed interval [lo, hi]?
+count = bisect.bisect_right(arr, hi) - bisect.bisect_left(arr, lo)
+```
+
+### Why this works
+
+- `bisect_right(arr, hi)` returns the index of the first element **greater than** `hi` — everything to its left is ≤ hi.
+- `bisect_left(arr, lo)` returns the index of the first element **≥** lo — everything to its left is < lo.
+- Subtracting gives the count of elements in [lo, hi].
+
+### Worked trace
+
+`arr = [1, 3, 3, 5, 7, 9]`, count elements in **[3, 7]**:
+
+```
+arr:  [1,  3,  3,  5,  7,  9]
+idx:   0   1   2   3   4   5
+
+bisect_right(arr, 7)  = 5   ← index of first element > 7 (which is 9)
+bisect_left(arr, 3)   = 1   ← index of first element >= 3
+
+count = 5 - 1 = 4
+elements counted: arr[1..4] = [3, 3, 5, 7]  ✓
+```
+
+---
+
+## 6. Finding Boundaries
+
+Two more critical patterns built on `bisect`:
+
+### Find first element ≥ target (lower bound)
+
+```python
+idx = bisect.bisect_left(arr, target)
+if idx < len(arr):
+    first_gte = arr[idx]   # first element >= target
+```
+
+Use when: "what is the smallest value that meets or exceeds this threshold?"
+
+### Find last element ≤ target (upper bound)
+
+```python
+idx = bisect.bisect_right(arr, target) - 1
+if idx >= 0:
+    last_lte = arr[idx]    # last element <= target
+```
+
+Use when: "what is the largest value that does not exceed this limit?"
+
+---
+
+## 7. Worked Examples
+
+### Example 1 — Level 1: Search for a Value
+
+**Problem:** Return the index of `target` in a sorted list, or -1 if not present.
+
+**Thinking:** Open the sorted list in the middle as you would a numbered binder. If the number you find is too small, all earlier pages can go. Keep the remaining candidates between the two markers, including the last page when the markers meet.
+
+```python
+def binary_search(arr, target):
+    lo, hi = 0, len(arr) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if arr[mid] == target:
+            return mid
+        elif arr[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
     return -1
-
-
-assert find_page([3, 6, 8, 12, 15], 12) == 3
-assert find_page([3, 6, 8, 12, 15], 10) == -1
-assert find_page([], 10) == -1
 ```
 
-| Target | Candidates before check | Page opened | Decision |
-| --- | --- | --- | --- |
-| 12 | Indices 0–4 | 8 at 2 | Keep indices 3–4 |
-| 12 | Indices 3–4 | 12 at 3 | Found |
-| 10 | Indices 0–4 | 8 at 2 | Keep indices 3–4 |
-| 10 | Indices 3–4 | 12 at 3 | Markers cross. No match |
+**Trace — target = 7 in [1, 3, 5, 7, 9]:**
 
-When the markers meet, one page still deserves a look. Moving a marker past the middle on a failed check guarantees progress even with one or two candidates left. An exact search can return any matching index when values repeat.
+```
+lo=0, hi=4, mid=2 → arr[2]=5 < 7 → lo=3
+lo=3, hi=4, mid=3 → arr[3]=7 == 7 → return 3  ✓
+```
 
-## 2. Use insertion points to handle duplicates
+**Trace — target = 6 in [1, 3, 5, 7, 9]:**
 
-Imagine sliding a new card with the number 4 into a sorted stack. You can put it before all existing 4s or after all existing 4s. Those two gaps give the first position of a 4 and one past the last 4, so subtract the positions to count the copies.
+```
+lo=0, hi=4, mid=2 → arr[2]=5 < 6 → lo=3
+lo=3, hi=4, mid=3 → arr[3]=7 > 6 → hi=2
+lo=3, hi=2 → lo > hi → return -1  ✓
+```
+
+---
+
+### Example 2 — Level 2: Count Occurrences
+
+**Problem:** Given a sorted list, count how many times `target` appears.
+
+**Thinking:** Put a divider before the first copy of the number and another after the last copy. The distance between the dividers counts how many copies are on the shelf. If the number is missing, both dividers land in the same gap.
 
 ```python
-from bisect import bisect_left, bisect_right
+import bisect
 
-pages = [2, 4, 4, 4, 7, 9]
-before_fours = bisect_left(pages, 4)
-after_fours = bisect_right(pages, 4)
-assert before_fours == 1
-assert after_fours == 4
-assert after_fours - before_fours == 3
-
-first_in_range = bisect_left(pages, 4)
-first_after_range = bisect_right(pages, 7)
-assert first_after_range - first_in_range == 4
+def count_occurrences(arr, target):
+    return bisect.bisect_right(arr, target) - bisect.bisect_left(arr, target)
 ```
 
-| Question | Boundary |
-| --- | --- |
-| Where can I insert before any equal values? | `bisect_left(values, target)` |
-| Where can I insert after any equal values? | `bisect_right(values, target)` |
-| What is the first value at least the target? | Check the index from `bisect_left` is below `len(values)` |
-| What is the last value at most the target? | Subtract 1 from `bisect_right` and check the index is at least 0 |
+**Trace — target = 3 in [1, 3, 3, 3, 5]:**
 
-An insertion point can be at either end, including just past the list. For closed range counting, assume the lower endpoint is at most the upper endpoint, or return 0 for an empty interval before subtracting.
+```
+bisect_right([1,3,3,3,5], 3) = 4   (index after the last 3)
+bisect_left( [1,3,3,3,5], 3) = 1   (index of the first 3)
+count = 4 - 1 = 3  ✓
+```
 
-## 3. Look on both sides of the insertion gap
+---
 
-If the exact shelf height you need falls between two shelves, only the shelf directly below and the shelf directly above are candidates for the closest height. The insertion point tells you where to look.
+### Example 3 — Level 3: Range Count Queries
+
+**Problem:** Given a list of hay bale sizes and Q queries (A, B), count bales with size in [A, B].
+
+**Thinking:** Arrange the hay bales by size once. For each request, move the two dividers to enclose the requested sizes. A new request changes the divider positions even though the bale order stays the same.
+
+**Key insight:** sort the bale list **once** upfront in O(n log n), then answer each query in O(log n).
 
 ```python
-from bisect import bisect_left
+import bisect
 
-
-def closest_shelf(sorted_heights, wanted_height):
-    # The list contains at least one shelf. Ties favor the shorter one.
-    first_tall_enough = bisect_left(sorted_heights, wanted_height)
-
-    if first_tall_enough == 0:
-        return sorted_heights[0]
-    if first_tall_enough == len(sorted_heights):
-        return sorted_heights[-1]
-
-    shorter = sorted_heights[first_tall_enough - 1]
-    taller = sorted_heights[first_tall_enough]
-    gap_below = wanted_height - shorter
-    gap_above = taller - wanted_height
-
-    if gap_below <= gap_above:
-        return shorter
-    return taller
-
-
-assert closest_shelf([4, 7, 12], 9) == 7
-assert closest_shelf([4, 8], 6) == 4
+def haybale_queries(bales, queries):
+    bales_sorted = sorted(bales)
+    results = []
+    for lo, hi in queries:
+        count = bisect.bisect_right(bales_sorted, hi) - bisect.bisect_left(bales_sorted, lo)
+        results.append(count)
+    return results
 ```
 
-## When to Use This
+**Trace — bales = [3, 1, 4, 1, 5, 9], query = (1, 5):**
 
-Use binary search when ordered data lets one check eliminate a whole side. It takes O(log n) time and O(1) extra space on a sorted list. If data starts unsorted and you have many queries, sort once in O(n log n), then search each time. Inserting into the middle of a list still shifts entries and can take O(n) even when finding the spot was logarithmic.
+```
+sorted bales: [1, 1, 3, 4, 5, 9]
 
-## Worked Examples
+bisect_right([1,1,3,4,5,9], 5) = 5   (index after the 5)
+bisect_left( [1,1,3,4,5,9], 1) = 0   (index of the first 1)
+count = 5 - 0 = 5   → elements: [1, 1, 3, 4, 5]  ✓
+```
 
-### Count cards with a duplicate label
+Total complexity: O(n log n) for sorting + O(Q log n) for all queries.
 
-To count the 4s in `[1, 4, 4, 9]`, put the first marker at index 1, before the first 4. Put the second at index 3, before the 9. Their distance is 2. Each marker search halves the remaining slots, so the query is O(log n).
+---
 
-### Dry Runs Before Practice
+## 8. Complexity Summary
 
-- Search `[8, 12]` for 12 by hand. Which candidate is left when the markers meet?
-- Put both insertion markers for 5 in `[1, 3, 5, 5, 8]`. Find the first and last match using those gaps.
-- Find the two closest candidates to 6 in `[2, 4, 8, 11]`. Which tie rule would your problem use?
+| Operation | Time | Space |
+|---|---|---|
+| Manual binary search | O(log n) | O(1) |
+| `bisect_left` / `bisect_right` | O(log n) | O(1) |
+| Range count (after sorting) | O(log n) per query | O(n) for sorted copy |
+| Sort + Q queries | O(n log n + Q log n) | O(n) |
 
-## Quick Reference
+**Why O(log n)?** Each step halves the search space. Starting from n elements, you need at most log₂(n) halvings to reach 0. For n = 10⁶, that's only about 20 comparisons.
 
-An exact search discards the checked midpoint on a miss. `bisect_left` puts a divider before ties and `bisect_right` puts one after them.
+---
+
+## 9. When to Use Binary Search
+
+You should reach for binary search whenever you see:
+
+- A **sorted** array (explicit) and a question about position, count, or nearest value
+- A question of the form "how many elements satisfy condition X?" where X has a threshold structure
+- The phrase **"for each query"** — this almost always signals "pre-sort once, then bisect per query"
+- An O(n) scan per query that you need to bring down to O(log n)
