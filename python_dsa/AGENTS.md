@@ -2,6 +2,11 @@
 
 This is a Python 3.12 data structures and algorithms learning repo based on the UC Santa Cruz Extension course and USACO problems. The learner is an experienced data scientist building algorithmic reasoning. Use the prerequisites and reference problems in [learning-objectives.md](learning-objectives.md) to calibrate explanations, feedback, and new material.
 
+## Teaching style
+
+- For hints and explanations, start with the real-world decision or a familiar human analogy, not a paraphrase of syntax. For new lesson material, introduce an intuitive example or analogy before the recurrence or code, then connect it explicitly to the algorithm's states and choices.
+- Keep analogies faithful to the algorithm, and preserve the tutoring guide's hint reveal levels; use only the detail appropriate for the current hint.
+
 ## Workflows
 
 - **Tutoring a problem** — Read [the tutoring guide](docs/tutoring.md) before responding. For practice in `claude_tutor/`, also read [claude_tutor/STUDY.md](claude_tutor/STUDY.md) and use the exercise the learner names or has open. Give one hint at a time, respect the reveal triggers, and have the learner dry-run an example before showing code. Keep the learner's Python files read-only during tutoring.
