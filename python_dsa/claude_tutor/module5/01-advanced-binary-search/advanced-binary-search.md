@@ -1,311 +1,212 @@
 # Advanced Binary Search
 
-> **Module 5 — Concept 1**
-> Prerequisites: manual binary search + `bisect_left`/`bisect_right` + range counting (Module 1); `heapq` min-heaps and priority-queue simulation (Module 4).
-
----
+> **Module 5 · Concept 1**
+>
+> Prerequisites. [Binary search](../../module1/04-binary-search/binary-search.md) and [heaps](../../module4/03-heaps/heaps.md).
 
 ## The Core Idea
 
-You already know how to binary-search a **sorted array** for a value. The leap in this concept is realizing that binary search does not need an array at all — it only needs a **monotone yes/no question**. If some property is `False, False, …, False, True, True, …, True` as a number grows, you can binary-search for the exact `False → True` boundary. That single reframing — *"binary search on the answer"* — turns an O(answer) scan into an O(log answer) search, and it is the star technique of this concept.
+When you book a venue, you can ask for the smallest room that seats everyone. A room that is too small rules out every smaller room. A room that works gives you a backup while you look for something smaller. Binary search works whenever one test rules out a whole side of the remaining choices.
 
----
+## 1. Count values between two dividers
 
-## 1. Warm-up: Range Counting (recap from Module 1)
-
-If `arr` is sorted, the count of elements in the closed interval `[a, b]` is:
+Imagine inserting paper dividers into a sorted file. Put the first divider before the first label of at least 3 and the second after the last label of at most 5. The number of cards between them is the distance between the dividers.
 
 ```python
-import bisect
-count = bisect.bisect_right(arr, b) - bisect.bisect_left(arr, a)
+from bisect import bisect_left, bisect_right
+
+
+def count_labels_between(sorted_labels, smallest_label, largest_label):
+    if smallest_label > largest_label:
+        return 0
+
+    first_included = bisect_left(sorted_labels, smallest_label)
+    first_after_range = bisect_right(sorted_labels, largest_label)
+    return first_after_range - first_included
+
+
+assert count_labels_between([1, 3, 3, 5, 9], 3, 5) == 3
 ```
 
-- `bisect_left(arr, a)` is the index of the **first** element `>= a` (everything left of it is `< a`).
-- `bisect_right(arr, b)` is the index **one past the last** element `<= b` (everything left of it is `<= b`).
-- Subtracting gives exactly the elements in `[a, b]`.
+The divider indices are 1 and 4. Both copies of 3 and the 5 are inside. A query costs O(log n). For repeated queries on unsorted data, sort once in O(n log n).
 
-The competitive-programming pattern is the phrase **"for each query"**: sort the data **once** in O(n log n), then answer each query in O(log n) instead of O(n).
+## 2. Start at the right shelf of the dictionary
+
+Words that start with the same letters sit together in alphabetical order. Look up where the prefix itself would go, then check the word you land on. For the kth match, move k − 1 places forward and check that you are still on the same shelf.
 
 ```python
-def range_counts(nums, queries):
-    s = sorted(nums)
-    return [bisect.bisect_right(s, b) - bisect.bisect_left(s, a) for a, b in queries]
+from bisect import bisect_left
+
+
+def word_with_prefix(sorted_words, prefix, match_number):
+    # Match numbers start at 1.
+    if match_number < 1:
+        return -1
+
+    first_candidate = bisect_left(sorted_words, prefix)
+    candidate_index = first_candidate + match_number - 1
+
+    if candidate_index >= len(sorted_words):
+        return -1
+    if not sorted_words[candidate_index].startswith(prefix):
+        return -1
+    return candidate_index
+
+
+words = ["ant", "book", "boot", "box", "cat"]
+assert word_with_prefix(words, "boo", 1) == 1
+assert word_with_prefix(words, "boo", 2) == 2
+assert word_with_prefix(words, "boo", 3) == -1
 ```
 
----
+`"boo"` would go before `"book"`. The third candidate is `"box"`, which fails the prefix check. Cost is O(log n) word comparisons plus one prefix check. Comparing words can take time proportional to the matched characters.
 
-## 2. Prefix-Anchored Search
+## 3. Search for the first feasible answer
 
-Binary search also finds the block of strings sharing a **prefix**, because sorting strings groups every word starting with `"app"` into one contiguous run: `..., "app", "apple", "apply", ...`. All such words are `>= "app"`, so `bisect_left(words, prefix)` lands on the **first** candidate.
+A carpenter is building a display with one block on the first tier, two on the second, and so on. How many tiers are needed to hold at least 8 blocks? Three tiers hold 6, so fewer tiers also fail. Five tiers hold 15, so five is a backup. Try four between them. It holds 10, and there is no room to try another tier count between 3 and 4.
+
+Search can find the boundary where failures give way to successes. If the question were “Does this hold exactly 8?”, a “no” could come from either side. Write the question you can test first, then explain why increasing a feasible candidate keeps it feasible.
 
 ```python
-def first_with_prefix(words, prefix):     # words is sorted
-    i = bisect.bisect_left(words, prefix)
-    if i < len(words) and words[i].startswith(prefix):
-        return i
-    return -1
-```
+def first_feasible(is_possible, known_failure, known_success):
+    while known_success - known_failure > 1:
+        trial = (known_failure + known_success) // 2
 
-Two things make this correct and non-obvious:
-
-1. **Why `bisect_left` and not `bisect_right`?** `bisect_left(words, "app")` returns the index where `"app"` *would* be inserted before any existing equal element. Because a prefix compares as **less than** any longer word that extends it (`"app" < "apple"`), that insertion point is exactly the first word `>= "app"` — the start of the prefix block.
-2. **Why the `.startswith` guard?** `bisect_left` always returns a valid insertion index even when *no* word has the prefix (it points at the first word alphabetically after the prefix). So you must check `words[i].startswith(prefix)` to confirm you actually landed inside the block, and check `i < len(words)` first so you don't index past the end.
-
-To get the **k-th** word with a prefix (1-indexed), start at the block and step forward by `k - 1`:
-
-```python
-def kth_with_prefix(words, prefix, k):
-    i = bisect.bisect_left(words, prefix) + (k - 1)
-    if i < len(words) and words[i].startswith(prefix):
-        return words[i]
-    return None
-```
-
-The same guard applies: if `k` runs past the end of the prefix block, `words[i]` either doesn't exist or no longer starts with the prefix, so we return `None`.
-
----
-
-## 3. Binary Search on the Answer — the Big Idea
-
-Some problems ask for a **minimum feasible value**: the smallest stage width, the slowest eating speed, the smallest capacity. There is no array to search — the search space is the *answer itself*, an integer somewhere in `[low, high]`.
-
-This works **only when the feasibility is monotone**. Define a boolean predicate `possible(k)`:
-
-```
-k:          1     2     3     4     5     6     7
-possible:   F     F     F     T     T     T     T
-                              ^
-                        the boundary we want
-```
-
-If `possible` never flips back (once `True`, always `True`), we can binary-search for the first `True`. That is the entire trick: **we binary-search the boundary of a monotone predicate.**
-
-### Why monotonicity is mandatory
-
-Binary search throws away half the range at each step based on one test. That is only valid if a single `True`/`False` tells you which half the boundary is in. If `possible` were `F T F T`, one test tells you nothing about the other half, and binary search would silently return garbage. Always ask first: *"if k works, does every larger k also work?"* If yes, you have monotonicity.
-
-### The boundary-search template
-
-We keep an **exclusive** invariant: `Klow` is always a value that does **not** work, `Khigh` is always a value that **does** work. We shrink the gap until they are adjacent, and the answer is `Khigh`.
-
-```python
-def smallest_feasible(possible, Klow, Khigh):
-    # invariant: possible(Klow) is False, possible(Khigh) is True
-    while Khigh - Klow > 1:
-        Kmid = (Klow + Khigh) // 2
-        if possible(Kmid):
-            Khigh = Kmid      # Kmid works -> answer is Kmid or smaller
+        if is_possible(trial):
+            known_success = trial
         else:
-            Klow = Kmid       # Kmid fails -> answer is strictly larger
-    return Khigh
+            known_failure = trial
+
+    return known_success
+
+
+def holds_eight_blocks(tier_count):
+    total_blocks = tier_count * (tier_count + 1) // 2
+    return total_blocks >= 8
+
+
+assert first_feasible(holds_eight_blocks, 0, 8) == 4
 ```
 
-### Choosing the boundaries
+Start with one endpoint you can prove fails and one you can prove works. You can use a sentinel just below the legal range as a known failure because this version tests only interior candidates. If even the largest legal answer can fail, handle that case before searching.
 
-The invariant only holds if you **seed it correctly**:
+Another valid convention starts with a range that **includes** the answer. Keep the tested candidate as the upper endpoint if it works. Otherwise start one past it, since the trial failed. Stop when the two endpoints meet.
 
-- `Klow` = a value guaranteed to fail. Often `Klow = 0` (do nothing) or `Klow = min - 1`.
-- `Khigh` = a value guaranteed to work. Often `Khigh = N` (use everything) or `Khigh = max`.
+```python
+def first_feasible_in_range(is_possible, first_candidate, last_candidate):
+    # The last candidate is feasible.
+    while first_candidate < last_candidate:
+        trial = (first_candidate + last_candidate) // 2
+        if is_possible(trial):
+            last_candidate = trial
+        else:
+            first_candidate = trial + 1
 
-For example, in a "how many stages" problem: one stage almost never finishes in time (`Klow` small and infeasible), while `N` stages — one per performer — always finishes (`Khigh = N`, always feasible). Pick endpoints where the answer is *obvious*, so the invariant starts true.
+    return first_candidate
 
-> **Two loop styles, same idea.** The `Khigh - Klow > 1` exclusive style above never evaluates `possible` at the endpoints, so it needs both seeds correct. An alternative inclusive style (`lo, hi = min, max; while lo < hi: mid=(lo+hi)//2; if possible(mid): hi=mid else: lo=mid+1; return lo`) lets `hi` itself be the answer. Both appear in the worked examples; pick one and know *why* its update avoids an infinite loop (you must always move `lo` past `mid` or pull `hi` to `mid`, never leave the range unchanged).
 
----
+def seats_the_group(seat_count):
+    return seat_count >= 8
 
-## 4. The Predicate Can Do Real Work
 
-`possible(k)` is just a function returning a bool — it can run an entire algorithm inside. This is what makes the technique powerful: you binary-search the answer on the *outside* and evaluate feasibility with a **simulation or greedy scan** on the *inside*.
+assert first_feasible_in_range(seats_the_group, 1, 20) == 8
+```
 
-- **Per-element sum predicate** (independent items): e.g. "at eating speed `s`, total hours = `sum(ceil(pile / s))`; is that `<= H`?" — an O(n) scan.
-- **Greedy grouping predicate** (contiguous items): e.g. "with cap `c`, greedily fill groups left-to-right; do we use `<= k` groups?" — an O(n) scan.
-- **Heap-simulation predicate** (scheduling): e.g. "with `K` stages, simulate the show on a min-heap of finish times; does anyone finish after `Tmax`?" — an O(n log K) simulation.
+## 4. Build the yes/no check around what you would do by hand
 
-Total cost is `O(log(range) * cost_of_predicate)`. For the heap version that is `O(n log n log N)` — fast enough for Silver.
+### Add independent costs
 
-### Why a min-heap is the right predicate engine for scheduling
+Suppose you scan several folders of paperwork. Each hour you work on one folder at a fixed speed. A folder with 7 pages at 3 pages an hour needs 3 hours. Its partial last hour still belongs to that folder. Add up the hours, then decide whether the deadline holds. A faster scanner cannot add hours.
 
-When `K` performers share the stage, the next free slot is always the one that **finishes earliest**. A min-heap of finish times gives you that earliest finisher in O(log K): pop it (that becomes the current time), and push the next performer's finish time. This is the exact `heapq` priority-queue pattern from Module 4, now used *inside* a predicate.
+```python
+def can_scan_by_deadline(folder_sizes, pages_per_hour, hours_available):
+    hours_needed = 0
 
----
+    for pages in folder_sizes:
+        full_hours, pages_left = divmod(pages, pages_per_hour)
+        hours_needed += full_hours
+        if pages_left > 0:
+            hours_needed += 1
+
+    return hours_needed <= hours_available
+
+
+assert can_scan_by_deadline([7, 4, 2], 3, 6)
+assert not can_scan_by_deadline([7, 4, 2], 2, 6)
+```
+
+Each check is O(n). For positive folder sizes, the largest folder size makes every folder take at most one hour. That gives a feasible upper bound if there are at least as many hours as folders.
+
+### Fill contiguous groups
+
+You are packing books in shelf order and each box has the same weight limit. Pack the current box as far as it can go. Start the next box only when the next book would push the current box past its limit. Ending any box earlier leaves at least as much work for the remaining boxes. A larger limit lets you keep any packing that already fits.
+
+```python
+def can_pack_in_boxes(book_weights, weight_limit, box_limit):
+    # The stack has positive weights and at least one book.
+    boxes_used = 1
+    weight_in_box = 0
+
+    for book_weight in book_weights:
+        if book_weight > weight_limit:
+            return False
+
+        if weight_in_box + book_weight > weight_limit:
+            boxes_used += 1
+            weight_in_box = 0
+        weight_in_box += book_weight
+
+    return boxes_used <= box_limit
+
+
+assert can_pack_in_boxes([3, 2, 4], 5, 2)
+assert not can_pack_in_boxes([3, 2, 4], 4, 2)
+```
+
+### Simulate whichever station frees up first
+
+Jobs are assigned in a fixed order at identical stations. Give each job to the station that will free up first. If the first two jobs finish at times 2 and 4, the next job can start at time 2. Keep station finish times in a min-heap so the next free time is easy to find.
+
+```python
+from heapq import heapify, heappop, heappush
+
+
+def can_finish_jobs(durations, station_count, deadline):
+    next_free_times = [0] * station_count
+    heapify(next_free_times)
+
+    for duration in durations:
+        next_free_time = heappop(next_free_times)
+        finish_time = next_free_time + duration
+        if finish_time > deadline:
+            return False
+        heappush(next_free_times, finish_time)
+
+    return True
+
+
+assert can_finish_jobs([2, 4, 3], 2, 5)
+assert not can_finish_jobs([2, 4, 3], 1, 5)
+```
+
+With positive station count K and n jobs, one check takes O(K + n log(K + 1)) time. Adding a station can only move job starts earlier or leave them at the same time under this fixed-order rule. One station per job gives a feasible upper bound when every job fits the deadline by itself.
 
 ## When to Use This
 
-Reach for advanced binary search when you see:
-
-- **"For each query, how many / which..."** on a fixed dataset → sort once, `bisect` per query (§1).
-- **"Words starting with..." / autocomplete / dictionary lookup** → sort, `bisect_left` to the prefix block (§2).
-- **"Minimum X such that it is still possible"** / "smallest capacity" / "least time" / "slowest speed" → binary search on the answer (§3). The tell is that a *bigger* answer is always *easier* to satisfy (monotone).
-- **"Maximum X such that it still fits"** → same idea, mirror the predicate (search the last `True`).
-- You can write a **`possible(k)` checker** that is much cheaper than trying every `k` → the checker becomes the inner predicate (§4).
-
-If a brute-force answer would be "try every value from 1 to N and stop at the first that works" (O(N) tries), and feasibility is monotone, binary search collapses it to O(log N) tries.
-
----
+Look for the first or last position that satisfies an ordered condition, or the smallest capacity, speed, or resource count that passes a check. Prove the direction of feasibility before writing the loop. Multiply the cost of one check by the logarithm of the number of candidate answers, then add any one-time setup.
 
 ## Worked Examples
 
-### Example 1 — Level 1: Count Values in a Range
+### Find the second entry with a prefix
 
-**Problem:** Given a sorted list and a closed interval `[a, b]`, count the elements inside it.
+In `["bar", "bark", "barn", "bat"]`, the prefix `"bar"` points to index 0. The second candidate is index 1, `"bark"`. It still starts with `"bar"`, so return index 1 after one boundary search and one prefix check.
 
-**Thinking:** Textbook range count — two `bisect` calls, subtract.
+### Dry Runs Before Practice
 
-```python
-import bisect
-
-def count_in_range(nums: list[int], a: int, b: int) -> int:
-    return bisect.bisect_right(nums, b) - bisect.bisect_left(nums, a)
-```
-
-**Trace** on `nums=[1,3,3,5,7,9]`, `[a,b]=[3,7]`:
-
-```
-bisect_left(nums, 3)  = 1   (first index >= 3)
-bisect_right(nums, 7) = 5   (one past the last <= 7)
-count = 5 - 1 = 4          -> elements [3,3,5,7]
-```
-
-**Complexity:** O(log n) time, O(1) space.
-
----
-
-### Example 2 — Level 2: First Word With a Prefix
-
-**Problem:** Given a **sorted** list of words and a prefix, return the index of the first word starting with that prefix, or -1.
-
-**Thinking:** All words with the prefix form a contiguous block, and every one of them is `>= prefix`. `bisect_left` jumps to the block start; a `startswith` guard confirms we landed inside it.
-
-```python
-import bisect
-
-def first_with_prefix(words: list[str], prefix: str) -> int:
-    i = bisect.bisect_left(words, prefix)
-    if i < len(words) and words[i].startswith(prefix):
-        return i
-    return -1
-```
-
-**Trace** on `words=["ant","app","apple","banana"]`, `prefix="ap"`:
-
-```
-bisect_left(words, "ap") = 1   ("ant" < "ap" <= "app")
-words[1] = "app", "app".startswith("ap") -> True
-return 1
-```
-
-For `prefix="c"`: `bisect_left` returns 4 (past the end) → `i < len(words)` is False → return -1.
-
-**Complexity:** O(log n) comparisons (each string comparison is O(len(prefix))).
-
----
-
-### Example 3 — Level 3: Slowest Eating Speed
-
-**Problem:** Piles of bananas `piles` and `H` hours. Each hour you pick one pile and eat up to `s` bananas from it (a pile takes `ceil(pile / s)` hours). Find the **smallest** integer speed `s` that finishes every pile within `H` hours. (Guaranteed `H >= len(piles)`.)
-
-**Thinking:** The answer is a speed, not an array index — binary search on the answer. Is it monotone? A *faster* speed can only finish *sooner*, so if speed `s` works, every speed `> s` works too: `possible` is `F…FT…T`. The predicate sums the per-pile hours (each pile is independent).
-
-```python
-import math
-
-def min_eating_speed(piles: list[int], H: int) -> int:
-    def possible(s):
-        return sum(math.ceil(p / s) for p in piles) <= H
-
-    lo, hi = 1, max(piles)      # speed 1 = slowest; max pile = fast enough for 1 hr each
-    while lo < hi:              # inclusive style: hi is a valid answer, converge onto it
-        mid = (lo + hi) // 2
-        if possible(mid):
-            hi = mid            # mid works -> answer is mid or slower
-        else:
-            lo = mid + 1        # mid too slow -> must go strictly faster
-    return lo
-```
-
-**Trace** on `piles=[3,6,7,11]`, `H=8`:
-
-```
-lo=1, hi=11, mid=6 -> hours ceil(3/6)+ceil(6/6)+ceil(7/6)+ceil(11/6)=1+1+2+2=6 <=8 -> hi=6
-lo=1, hi=6,  mid=3 -> 1+2+3+4=10 >8 -> lo=4
-lo=4, hi=6,  mid=5 -> 1+2+2+3=8  <=8 -> hi=5
-lo=4, hi=5,  mid=4 -> 1+2+2+3=8  <=8 -> hi=4
-lo==hi==4 -> return 4
-```
-
-**Why `lo = mid + 1` and not `lo = mid`?** When `mid` fails, `mid` itself can never be the answer, so we exclude it. Writing `lo = mid` would leave `lo` stuck whenever `lo == mid`, spinning forever.
-
-**Complexity:** O(n log(max pile)) — `log(max)` binary-search steps, each an O(n) predicate scan.
-
----
+- On `[2, 2, 5, 8]`, place both dividers for the range [2, 2] and count the cards between them.
+- For 8 blocks, trace the trials between known failure 0 and known success 8. After each trial, point to the half you can discard.
+- With jobs 2, 4, and 3 and two stations, write the station finish times after each assignment. Which job sets the deadline?
 
 ## Quick Reference
 
-> Every block below was explained in a section above — this is only a recap.
-
-### Range counting on a sorted array (§1)
-
-```python
-import bisect
-count = bisect.bisect_right(arr, b) - bisect.bisect_left(arr, a)   # elements in [a, b]
-```
-
-### Prefix-anchored search (§2)
-
-```python
-i = bisect.bisect_left(words, prefix)          # start of the prefix block (words sorted)
-if i < len(words) and words[i].startswith(prefix):
-    ...                                        # words[i] is the first match
-# k-th match (1-indexed): index = bisect_left(words, prefix) + (k - 1), same guard
-```
-
-### Binary search on the answer — exclusive boundary style (§3)
-
-```python
-# invariant: possible(Klow) is False, possible(Khigh) is True
-Klow, Khigh = seed_that_fails, seed_that_works
-while Khigh - Klow > 1:
-    Kmid = (Klow + Khigh) // 2
-    if possible(Kmid):
-        Khigh = Kmid
-    else:
-        Klow = Kmid
-answer = Khigh
-```
-
-### Binary search on the answer — inclusive style (§3)
-
-```python
-lo, hi = min_answer, max_answer      # hi is guaranteed feasible
-while lo < hi:
-    mid = (lo + hi) // 2
-    if possible(mid):
-        hi = mid                     # keep mid as a candidate
-    else:
-        lo = mid + 1                 # exclude mid (avoids infinite loop)
-answer = lo
-```
-
-### Predicate patterns for `possible(k)` (§4)
-
-```python
-# per-element independent cost:
-def possible(k): return sum(cost(item, k) for item in items) <= budget
-
-# greedy contiguous grouping:
-def possible(cap):
-    groups, cur = 1, 0
-    for x in nums:
-        if cur + x > cap: groups += 1; cur = x
-        else:             cur += x
-    return groups <= k
-
-# heap simulation (K servers / stages, min-heap of finish times):
-import heapq
-def possible(K):
-    h = []
-    for job in jobs:
-        start = heapq.heappop(h) if len(h) == K else 0
-        heapq.heappush(h, start + job)
-    return max(h) <= deadline
-```
+For range counts, place both dividers. For a prefix, check the candidate at the insertion gap plus the requested offset. For the smallest feasible answer, prove that larger candidates keep working.
