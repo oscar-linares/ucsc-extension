@@ -1,299 +1,111 @@
 # Monotonic Stack
 
-> **Module 4 — Topic 2**
-> Prerequisites: Stack (Module 4, Topic 1), Lists (Module 1)
-
----
+> **Module 4 · Topic 2**
+>
+> Prerequisite. Stacks.
 
 ## The Core Idea
 
-A **monotonic stack** is an ordinary stack (a `list`) that you deliberately keep **sorted** — always increasing or always decreasing from bottom to top. You enforce that order by **popping** everything that would violate it *before* you push a new item. The magic is what happens during those pops: the moment you pop an element, the item causing the pop is that element's **next greater** (or next smaller) neighbor. That single observation turns a pile of O(n²) "for each element, scan for the next bigger one" problems into O(n).
+People watching the weather want the first warmer day after their own. When a warm day arrives, settle every unanswered request it satisfies. Keep unresolved days in an order that lets you check the latest one first. The temperatures in that pile stay in non-increasing order, which makes it a **monotonic stack**.
 
----
+## 1. Settle unanswered requests as you scan
 
-## 1. The Problem It Solves: Next Greater Element
+Start with temperatures `[70, 68, 72, 71]`. The first day waits for a warmer one. Day 1 also waits because 68 cannot satisfy day 0. At 72, close the request for day 1, then the request for day 0. Day 2 goes onto the stack to wait for something warmer than 72.
 
-For each element, find the **nearest element to its right that is strictly greater**. The brute force is a nested loop:
+| Day | Temperature | Requests settled | Waiting indices after this day |
+| --- | --- | --- | --- |
+| 0 | 70 | None | 0 |
+| 1 | 68 | None | 0, 1 |
+| 2 | 72 | Day 1 waits 1 day. Day 0 waits 2 days | 2 |
+| 3 | 71 | None | 2, 3 |
+
+The waiting temperatures are ordered from warmest at the bottom to coolest at the top, with ties allowed. If today is too cool to settle the request on top, it is too cool for every request underneath. Whoever gets popped found their first warmer day because every earlier day was already considered.
 
 ```python
-# O(n^2) — for each i, scan rightward until we find something bigger
-def next_greater_slow(nums):
-    res = [-1] * len(nums)
-    for i in range(len(nums)):
-        for j in range(i + 1, len(nums)):
-            if nums[j] > nums[i]:
-                res[i] = nums[j]
+def warmer_day_gaps(temperatures):
+    days_until_warmer = [0] * len(temperatures)
+    waiting_days = []
+
+    for today, temperature_today in enumerate(temperatures):
+        while waiting_days:
+            waiting_day = waiting_days[-1]
+            waiting_temperature = temperatures[waiting_day]
+
+            if waiting_temperature >= temperature_today:
                 break
-    return res
+
+            waiting_days.pop()
+            days_until_warmer[waiting_day] = today - waiting_day
+
+        waiting_days.append(today)
+
+    return days_until_warmer
+
+
+assert warmer_day_gaps([70, 68, 72, 71]) == [2, 1, 0, 0]
+assert warmer_day_gaps([70, 70, 71]) == [2, 1, 0]
 ```
 
-That rescans the tail over and over. The monotonic stack removes the rescanning by remembering, in a stack, exactly the elements that are **still waiting for a bigger neighbor**.
+Store indices so you can report a distance, a location, or the warmer temperature itself. A plain search to the right for every day can take O(n²), for instance when the days keep getting cooler. Here each day enters once and leaves at most once, so the whole scan takes O(n) time and O(n) extra space.
 
----
+## 2. Look backward for the nearest blocker
 
-## 2. How the Monotonic Stack Works
-
-Store **indices** on the stack (indices let you recover both the value and the distance). Keep the stack **decreasing by value** from bottom to top. Scan left to right; for each new value `v` at index `i`:
-
-1. While the stack is non-empty **and the value at the top is smaller than `v`**, pop it. For each popped index `j`, `v` (at index `i`) is `j`'s next greater element — because everything between `j` and `i` was already smaller than `v` (we popped them earlier or they never blocked).
-2. Push `i`.
+For a stock span, you are counting days back from today through prices at or below today's. A higher price stops you. If today's price is 6 and a previous price of 5 is still on the pile, discard the 5. Today is closer to every future day and is at least as high, so that older price cannot be the nearest higher price again. Drop equal prices too, because a price of 6 does not stop a span for today's 6.
 
 ```python
-def next_greater_element(nums: list[int]) -> list[int]:
-    res = [-1] * len(nums)     # default: no greater element to the right
-    stack = []                 # holds indices; nums[stack] is decreasing
-    for i, v in enumerate(nums):
-        while stack and nums[stack[-1]] < v:
-            j = stack.pop()    # v is the next greater element for index j
-            res[j] = v
-        stack.append(i)
-    return res                 # indices left on the stack keep their -1
+def price_spans(prices):
+    spans = []
+    possible_blockers = []
+
+    for today, current_price in enumerate(prices):
+        while possible_blockers:
+            previous_day = possible_blockers[-1]
+            if prices[previous_day] > current_price:
+                break
+            possible_blockers.pop()
+
+        previous_higher_day = -1
+        if possible_blockers:
+            previous_higher_day = possible_blockers[-1]
+
+        span = today - previous_higher_day
+        spans.append(span)
+        possible_blockers.append(today)
+
+    return spans
+
+
+assert price_spans([8, 5, 5, 6, 9]) == [1, 1, 2, 3, 5]
 ```
 
-### Why is it O(n) and not O(n²)?
+At price 6 the 5s have no power to block it. The 8 at day 0 is the nearest higher day, so the span at day 3 is 3. The −1 boundary means the span can reach all the way back to day 0. To get previous greater indices, save `previous_higher_day` instead of the span. The scan is O(n) time and O(n) extra space by the same push-and-pop count.
 
-Look at the `while` loop and worry it makes this quadratic. It does not: **each index is pushed exactly once and popped at most once.** The total number of pops across the whole scan is at most `n`, so the inner loop does at most `n` work *in total*, not per element. Push + pop = O(1) amortized per element → O(n) overall.
+## 3. Use the same waiting rule in each direction
 
-### A picture
+A line of fence posts may need the distance to the nearest taller post on either side. Looking left to right lets a new taller post settle requests for a taller neighbor to the right. Walking the line in reverse lets a new taller post settle requests for a taller neighbor to the left. Subtract the earlier index from the later index in either pass so the distance is positive.
 
-`nums = [2, 1, 3]`, stack holds indices, values shown in parens:
-
-```
-i=0 v=2: stack empty -> push 0            stack = [0(2)]
-i=1 v=1: top value 2 not < 1 -> push 1    stack = [0(2), 1(1)]
-i=2 v=3: top value 1 < 3 -> pop 1, res[1]=3
-         top value 2 < 3 -> pop 0, res[0]=3
-         push 2                            stack = [2(3)]
-end: index 2 still on stack -> res[2] = -1
-res = [3, 3, -1]
-```
-
-**Decreasing stack → next greater.** Flip the comparison (pop while top is *greater*) and you get a decreasing-neighbor scan instead. The direction of the inequality picks the question you are answering.
-
----
-
-## 3. Distance Instead of Value
-
-Because we stored **indices**, we can answer "how far to the next greater element?" for free — just record `i - j` instead of the value when we pop. The classic phrasing is *"how many days until a warmer temperature?"*:
-
-```python
-def days_until_warmer(temps: list[int]) -> list[int]:
-    res = [0] * len(temps)     # default: 0 = no warmer day ahead
-    stack = []                 # indices of days still waiting for a warmer one
-    for i, t in enumerate(temps):
-        while stack and temps[stack[-1]] < t:
-            j = stack.pop()
-            res[j] = i - j     # distance in days
-        stack.append(i)
-    return res
-```
-
-Same skeleton as §2; the only change is `res[j] = i - j` (a distance) rather than `res[j] = v` (a value). This "store the index, subtract on pop" move is what makes the harder distance-summing problems tractable.
-
----
-
-## 4. Looking Left: Previous Greater Element
-
-To find the **nearest greater element to the *left***, you do not even need a second array pass in the pop — the answer is simply *whatever is left on top of the stack after you pop the small stuff*. Scan left to right, and before pushing `i`, pop everything `<= v`; the top that survives is the previous greater element:
-
-```python
-def previous_greater_element(nums: list[int]) -> list[int]:
-    res = [-1] * len(nums)
-    stack = []                 # decreasing stack of indices
-    for i, v in enumerate(nums):
-        while stack and nums[stack[-1]] <= v:
-            stack.pop()        # these can never be "previous greater" for anyone to the right
-        if stack:
-            res[i] = nums[stack[-1]]   # the survivor is the nearest greater to the left
-        stack.append(i)
-    return res
-```
-
-Note the `<=`: popping on equal values means a later equal element does **not** count its equal twin as "greater," matching "strictly greater." (Use `<` if you want "greater-or-equal" to count — the boundary choice is a per-problem decision, exactly like `mid` vs `mid+1` in binary search.)
-
-### Stock span — previous-greater in disguise
-
-The *stock span* problem asks: for each day, how many consecutive days up to and including today had a price **≤** today's? That span reaches back exactly to the previous day with a strictly greater price. So it is the previous-greater scan, reporting a distance:
-
-```python
-def stock_span(prices: list[int]) -> list[int]:
-    res = [0] * len(prices)
-    stack = []                 # decreasing stack of indices
-    for i, p in enumerate(prices):
-        while stack and prices[stack[-1]] <= p:
-            stack.pop()
-        res[i] = i + 1 if not stack else i - stack[-1]
-        stack.append(i)
-    return res
-```
-
-`i + 1` when the stack empties: no earlier day was greater, so the span reaches all the way back to day 0 (that is `i - (-1)`). Otherwise the span stops just after the previous greater day at `stack[-1]`, giving `i - stack[-1]`.
-
----
-
-## 5. Two Passes: Distances on Both Sides
-
-The Silver-level payoff combines §3 and §4. Some problems want, for every element, the distance to its nearest greater neighbor on **both** sides, summed up. You cannot do both in one scan, so you run the monotonic stack **twice**: once left-to-right for the right-side distances, once right-to-left for the left-side distances, accumulating into the same total.
-
-```python
-def total_reach_distance(heights: list[int]) -> int:
-    n = len(heights)
-    total = 0
-
-    stack = []                             # pass 1: nearest greater to the RIGHT
-    for i in range(n):
-        while stack and heights[stack[-1]] < heights[i]:
-            j = stack.pop()
-            total += i - j                 # right-side distance for index j
-        stack.append(i)
-
-    stack = []                             # pass 2: nearest greater to the LEFT
-    for i in range(n - 1, -1, -1):         # scan RIGHT to LEFT
-        while stack and heights[stack[-1]] < heights[i]:
-            j = stack.pop()
-            total += j - i                 # left-side distance for index j
-        stack.append(i)
-
-    return total
-```
-
-The second pass is the mirror image of the first: same decreasing-stack machinery, but the index range runs backwards and the distance is `j - i` (still positive, since `j > i` in the reversed scan). This two-pass "next greater from each side, sum the gaps" is precisely the shape of the USACO Silver problems *Frisbee* and *Fence Painting*.
-
----
+For heights `[4, 2, 5]`, the right-hand distances are `[2, 1, 0]` and the left-hand distances are `[0, 1, 0]`. Post 2 is one space from 4 on the left and one space from 5 on the right. The two O(n) passes together are O(n).
 
 ## When to Use This
 
-Reach for a monotonic stack when you see, for **each** element, a question about its **nearest larger/smaller neighbor**:
-
-- **"next greater / next smaller element"** → one left-to-right pass, decreasing/increasing stack (§2).
-- **"how many steps until a bigger/warmer/taller one"** → same pass, store the distance `i - j` (§3).
-- **"previous greater / previous smaller"** or a **span** back to it → the survivor on top after popping (§4).
-- **"for every element, something about both the left and right nearest-greater"** → two passes (§5).
-- More generally: a brute force that, for each `i`, scans left or right until it finds the first element bigger/smaller than `nums[i]`. That inner scan **is** the monotonic stack — the bottleneck is the pattern.
-
-**Real-world analogy:** you are walking a line of people of different heights, looking back over your shoulder. Anyone shorter than you is now permanently hidden behind you (pop them — no one ahead will ever see them past you); the first person still taller than you is the nearest one you can "see" (the survivor on the stack).
-
----
+| Request | How an answer appears |
+| --- | --- |
+| Nearest strictly greater to the right | A new greater arrival answers the indices it pops. Equals stay waiting. |
+| Nearest strictly greater to the left | After discarding smaller and equal values, the surviving top answers the current index. |
+| Nearest greater on both sides | Run the waiting scan from both ends and record distances. |
 
 ## Worked Examples
 
-### Example 1 — Level 1: Next Greater Element
+### Mark the first warmer day
 
-**Problem:** For each element, return the nearest strictly-greater element to its right, or -1 if none.
+On `[66, 65, 69]`, the 65 cannot settle the 66, so both days wait. The 69 settles the 65 first and then the 66. Their waits are 1 and 2 days, respectively. That leaves one unresolved day and a result of `[2, 1, 0]`.
 
-**Thinking:** The canonical decreasing-stack scan from §2.
+### Dry Runs Before Practice
 
-```python
-def next_greater(nums: list[int]) -> list[int]:
-    res = [-1] * len(nums)
-    stack = []
-    for i, v in enumerate(nums):
-        while stack and nums[stack[-1]] < v:
-            res[stack.pop()] = v
-        stack.append(i)
-    return res
-```
-
-**Trace** on `[1, 2, 3]`: push 0; at i=1 pop 0 (res[0]=2), push 1; at i=2 pop 1 (res[1]=3), push 2. Index 2 stays → res[2]=-1. Result `[2, 3, -1]`.
-
-**Complexity:** O(n) time (each index pushed/popped once), O(n) space.
-
----
-
-### Example 2 — Level 2: Days Until Warmer
-
-**Problem:** For each day's temperature, how many days until a strictly warmer day? 0 if none.
-
-**Thinking:** Same scan, but record the *distance* `i - j` instead of the value (§3).
-
-```python
-def days_until_warmer(temps: list[int]) -> list[int]:
-    res = [0] * len(temps)
-    stack = []
-    for i, t in enumerate(temps):
-        while stack and temps[stack[-1]] < t:
-            j = stack.pop()
-            res[j] = i - j
-        stack.append(i)
-    return res
-```
-
-**Trace** on `[30, 40, 50, 60]`: each day is warmer than the one before, so every day pops its predecessor at distance 1 → `[1, 1, 1, 0]`.
-
-**Complexity:** O(n) time, O(n) space.
-
----
-
-### Example 3 — Level 3: Stock Span
-
-**Problem:** For each day, count consecutive days ending today whose price is ≤ today's.
-
-**Thinking:** The span reaches back to the previous strictly-greater price — a previous-greater distance (§4).
-
-```python
-def stock_span(prices: list[int]) -> list[int]:
-    res = [0] * len(prices)
-    stack = []
-    for i, p in enumerate(prices):
-        while stack and prices[stack[-1]] <= p:
-            stack.pop()
-        res[i] = i + 1 if not stack else i - stack[-1]
-        stack.append(i)
-    return res
-```
-
-**Trace** on `[10, 20, 30]`: day 0 → stack empty → span 1. Day 1: pop 10, stack empty → span 2. Day 2: pop 20 then 10, stack empty → span 3. Result `[1, 2, 3]`.
-
-**Complexity:** O(n) time, O(n) space.
-
----
+- Trace the waiting days for `[71, 71, 69, 72]`. Which days does 72 settle?
+- For `[8, 5, 5, 6]`, explain why an earlier 5 can be removed when a later 5 arrives in the stock-span scan.
+- For `[4, 1, 3]`, find the nearest strictly greater post on both sides of the middle post.
 
 ## Quick Reference
 
-> Every block below was explained above — this is just the recap.
-
-### Next greater to the RIGHT (decreasing stack of indices) — §2
-
-```python
-res = [-1] * len(nums)
-stack = []
-for i, v in enumerate(nums):
-    while stack and nums[stack[-1]] < v:   # top is smaller -> v is its next greater
-        res[stack.pop()] = v               # ...or: res[j] = i - j for a DISTANCE (§3)
-    stack.append(i)
-```
-
-### Previous greater to the LEFT (survivor on top) — §4
-
-```python
-res = [-1] * len(nums)
-stack = []
-for i, v in enumerate(nums):
-    while stack and nums[stack[-1]] <= v:  # <= : equal twin does not count as greater
-        stack.pop()
-    if stack:
-        res[i] = nums[stack[-1]]           # the survivor is the nearest greater to the left
-    stack.append(i)
-```
-
-### Span back to the previous greater — §4
-
-```python
-res[i] = i + 1 if not stack else i - stack[-1]   # i+1 = reaches all the way to day 0
-```
-
-### Two passes — distances on both sides — §5
-
-```python
-# pass 1: left -> right, add i - j on each pop  (right-side gaps)
-# pass 2: right -> left, add j - i on each pop  (left-side gaps)
-```
-
-### Direction cheat-sheet
-
-| Want | Scan | Pop while top is | Answer is |
-|------|------|------------------|-----------|
-| next greater (right) | left → right | smaller than `v` | the popper `v` / distance `i - j` |
-| previous greater (left) | left → right | `<= v` | survivor `stack[-1]` / distance `i - stack[-1]` |
-| next smaller (right) | left → right | greater than `v` | the popper `v` |
-| both sides summed | two passes | smaller than `v` | accumulate `i - j` then `j - i` |
+For next greater, settle the waiting indices you pop. For previous greater, use the index that survives on top.

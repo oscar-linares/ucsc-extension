@@ -1,301 +1,128 @@
 # Complexity Analysis
 
-## 1. What is Complexity Analysis?
+## The Core Idea
 
-### The Core Problem
+Imagine inspecting luggage at an airport. Checking each bag once doubles your work when twice as many bags arrive. Comparing every bag with every other bag takes roughly four times as many checks. Complexity analysis helps you estimate that difference before you write the solution.
 
-You write two solutions to the same problem. Both produce correct answers on small inputs. You submit to a judge with n = 100,000 — one solution passes in 0.3 seconds, the other times out. Why?
+## 1. Count the work that grows
 
-Because one solution does roughly 100,000 operations and the other does roughly 10,000,000,000. Complexity analysis is the skill that lets you predict this *before* you run anything.
+Time complexity counts how the work grows with input size. Auxiliary space counts how much extra storage you need. A running tally uses the same extra space whether you read 10 or 10,000 entries. A new list with an entry for each input grows with the input.
 
-### Time vs Space Complexity
+If you inspect each bag three times, the work grows like `3 * n`, or O(n). If you compare every pair and then count the bags, the pair checks dominate as n grows. That is O(n²). Big-O is an upper bound on growth. It gives you a scale for comparing approaches.
 
-- **Time complexity**: how does the number of operations grow as the input size n grows?
-- **Space complexity**: how does the amount of memory used grow as n grows?
+| Growth | Where you see it | Approximate work at n = 1,000 |
+| --- | --- | --- |
+| O(1) | Fetch one numbered slot | 1 |
+| O(log n) | Halve the remaining choices until one is left | 10 |
+| O(n) | Read every entry once | 1,000 |
+| O(n log n) | Do a logarithmic search for each entry | 10,000 |
+| O(n²) | Compare every pair | 500,000 unordered pairs |
+| O(2ⁿ) | Try including or leaving out each entry | 2¹⁰⁰⁰ |
+| O(n!) | Try every possible ordering | 1,000! |
 
-This module focuses on **time complexity**. It's the constraint you'll hit most often in competitive programming and technical interviews.
+### Estimate before coding
 
-### The 10⁸ Rule (Python Reality Check)
+At n = 100,000, all-pairs work means about five billion checks. Sorting and scanning takes about 1.7 million work units at the scale of n log₂ n. Use these estimates to compare ideas against the time limit. Actual Python times depend on the operations, interpreter, and machine.
 
-Python executes roughly **10⁷ to 10⁸ simple operations per second**. Use the conservative end:
+| Input size | A starting point for checking feasibility |
+| --- | --- |
+| Around 10 | Enumerate arrangements if the per-arrangement work is small |
+| Around 20 | Enumerate subsets if the per-subset work is small |
+| Hundreds | Try all pairs |
+| Around 100,000 | Look for sorting plus scanning, or a linear pass |
+| Around 1,000,000 | Estimate the cost of a linear pass and the memory required |
 
-| Operations | Approximate time |
-|------------|-----------------|
-| 10⁶        | < 1 second       |
-| 10⁷        | ~1 second        |
-| 10⁸        | ~10 seconds (too slow for a 2-second time limit) |
-| 10⁹        | impossible in practice |
+## 2. Read loops as jobs to be done
 
-This table is the foundation of everything. When you know your solution does n² operations and n = 10,000, that's 10⁸ operations — right at the edge. You need to either optimize or convince yourself the constant factor is small enough.
+### Inspect each entry once
 
----
-
-## 2. Big-O Notation
-
-### The Core Intuition
-
-Big-O doesn't measure exact operations. It measures **how runtime GROWS** as n grows.
-
-If your algorithm does 3n + 100 operations, and n = 1,000,000, then:
-- 3n = 3,000,000 dominates
-- the constant 3 doesn't change the growth pattern
-- the +100 is irrelevant at scale
-
-So 3n + 100 simplifies to **O(n)**.
-
-### The Two Simplification Rules
-
-1. **Drop constants**: 3n → O(n). The multiplier doesn't change the growth shape.
-2. **Drop lower-order terms**: n² + n → O(n²). When n is large, n² dominates n completely.
-
-These aren't approximations for laziness — they reflect the true question: "as n doubles, does my runtime double (O(n)), quadruple (O(n²)), or stay the same (O(1))?"
-
-### The Complexity Hierarchy
-
-From fastest to slowest:
-
-| Notation | Name | Operations at n=1,000 | Operations at n=1,000,000 |
-|----------|------|-----------------------|--------------------------|
-| O(1)     | Constant      | 1         | 1           |
-| O(log n) | Logarithmic   | ~10       | ~20         |
-| O(n)     | Linear        | 1,000     | 1,000,000   |
-| O(n log n) | Log-linear  | ~10,000   | ~20,000,000 |
-| O(n²)    | Quadratic     | 1,000,000 | 10¹²        |
-| O(2ⁿ)   | Exponential   | 10³⁰⁰ (impossible) | beyond imagination |
-
-**Key insight**: O(n²) at n=1,000 is 10⁶ operations — feasible. At n=1,000,000, it's 10¹² — impossible. The same algorithm passes or fails purely based on input size.
-
----
-
-## 3. Reading Code for Complexity
-
-### Pattern 1: Single Loop Over n Items → O(n)
+You want the busiest checkout hour. Keep the best hour's count on a sticky note. Every time you see a larger count, replace the note.
 
 ```python
-def find_max(nums):
-    best = nums[0]
-    for x in nums:      # runs n times
-        if x > best:
-            best = x
-    return best
-# O(n) — one pass through the list
+def busiest_hour(customer_counts):
+    largest_count = customer_counts[0]  # At least one hour was recorded.
+
+    for count_this_hour in customer_counts:
+        if count_this_hour > largest_count:
+            largest_count = count_this_hour
+
+    return largest_count
+
+
+assert busiest_hour([8, 3, 12, 7]) == 12
 ```
 
-### Pattern 2: Nested Loops, Both Over n → O(n²)
+The running record goes 8, 8, 12, 12. Time is O(n), and the record uses O(1) extra space. Any unread hour could be the busiest, so a correct solution on unsorted data needs to inspect every count in the worst case.
+
+### Give every pair one turn
+
+For a doubles event, pair the first player with everyone behind them. Then advance to the second player and pair them with everyone still behind. That rule gives each pairing one turn.
 
 ```python
-def count_pairs(nums, target):
-    count = 0
-    for i in range(len(nums)):          # runs n times
-        for j in range(i + 1, len(nums)):  # runs up to n times
-            if nums[i] + nums[j] == target:
-                count += 1
-    return count
-# O(n²) — for each of n elements, we scan up to n more elements
+def count_pairs_at_weight_limit(weights, weight_limit):
+    pair_count = 0
+
+    for first_player in range(len(weights)):
+        for second_player in range(first_player + 1, len(weights)):
+            combined_weight = weights[first_player] + weights[second_player]
+            if combined_weight <= weight_limit:
+                pair_count += 1
+
+    return pair_count
+
+
+assert count_pairs_at_weight_limit([3, 5, 8], 9) == 1
 ```
 
-### Pattern 3: Loop That Halves the Search Space → O(log n)
+The three pair weights are 8, 11, and 13. There are n × (n − 1) / 2 pairs, so time is O(n²) with O(1) extra space.
+
+### Throw away half at a time
+
+If you have 16 sorted folders and each check halves the search area, the candidate counts go 16, 8, 4, 2, 1. Doubling to 32 folders adds a single halving step. That's O(log n). Doing such a search for each of n requests on a sorted list of length n is O(n log n). Fetching a known index is O(1).
+
+## 3. Try every candidate when the budget allows it
+
+Brute force means checking every candidate directly. Before trying it, count the candidates and estimate how much work you do for each. Candidate size and input size can differ.
+
+Imagine a row of 100 reserved seats. Two groups supply half-open intervals of seat numbers. Put a mark on every claimed seat and count the marks. If both groups claim seat 3, it still has a single mark.
 
 ```python
-def binary_search(nums, target):
-    lo, hi = 0, len(nums) - 1
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        if nums[mid] == target:
-            return mid
-        elif nums[mid] < target:
-            lo = mid + 1    # discard left half
-        else:
-            hi = mid - 1    # discard right half
-    return -1
-# O(log n) — each iteration eliminates half the remaining candidates
-# Starting from n candidates: n → n/2 → n/4 → ... → 1 takes log₂(n) steps
+def count_reserved_seats(first_group, second_group):
+    reserved = [False] * 100
+
+    for group_start, group_stop in [first_group, second_group]:
+        for seat in range(group_start, group_stop):
+            reserved[seat] = True
+
+    reserved_count = 0
+    for seat_is_reserved in reserved:
+        if seat_is_reserved:
+            reserved_count += 1
+
+    return reserved_count
+
+
+assert count_reserved_seats((1, 4), (3, 6)) == 5
 ```
 
-### Pattern 4: Outer O(n) Loop with Inner O(log n) Work → O(n log n)
+Seats 1, 2, 3, 4, and 5 are marked. Time and auxiliary space are bounded by the fixed 100 seats. If the seat count were part of the input, both would grow linearly with it.
 
-```python
-def process_sorted(nums):
-    result = []
-    for x in nums:                       # runs n times
-        pos = binary_search(nums, x)     # each call is O(log n)
-        result.append(pos)
-    return result
-# O(n log n) — n iterations × log n work each
-```
+## When to Use This
 
-### Pattern 5: Work Independent of n → O(1)
+Read the largest allowed inputs, count the candidates, and account for what each check does. If two loops run one after the other, add their costs. If each outer iteration runs the inner loop, count all the inner work across the outer iterations.
 
-```python
-def first_and_last(nums):
-    return nums[0], nums[-1]    # always exactly 2 operations
-# O(1) — no matter how long nums is, we do the same amount of work
+## Worked Examples
 
-def check_painted(fence, pos):
-    return fence[pos]           # single list lookup
-# O(1) — array indexing is constant time
-```
+### Inspect lockers before closing
 
-### Recognizing Complexity at a Glance
+If 20 lockers need one inspection each, expect 20 visits. If each locker must be compared with every other locker, expect 190 pairs. At 40 lockers the first task takes 40 visits and the second takes 780 comparisons. The pair check grows roughly fourfold for a doubled input.
 
-| Code structure | Complexity |
-|---------------|------------|
-| No loops, just indexing/math | O(1) |
-| One loop over n items | O(n) |
-| Two nested loops, both over n | O(n²) |
-| Loop that halves range each iteration | O(log n) |
-| Loop over n, each step does O(log n) | O(n log n) |
-| Recursion that branches into 2 subproblems of size n-1 | O(2ⁿ) |
+### Dry Runs Before Practice
 
----
+- Trace the running record for `[-7, -9, -3]` and explain what would go wrong with an initial record of 0.
+- List the pairs of four players. Which pairs does the second player generate?
+- Two loops each scan n entries and each saves a single tally. Estimate time and extra space.
 
-## 4. The n-Constraint Table
+## Quick Reference
 
-This is the most practical tool in competitive programming. Before writing a single line of code, read the constraint and look it up in this table.
-
-| Input size n | Max viable complexity | Typical approach |
-|-------------|----------------------|-----------------|
-| n ≤ 20      | O(2ⁿ) or O(n!)      | Brute force all subsets or permutations |
-| n ≤ 500     | O(n²)               | Nested loops are fine |
-| n ≤ 5,000   | O(n²)               | Nested loops are borderline — be careful |
-| n ≤ 10⁵     | O(n log n)          | Sort + linear scan |
-| n ≤ 10⁶     | O(n)                | Single pass |
-| n ≤ 10⁸     | O(log n) or O(1)    | Binary search or closed-form math |
-
-**How to use it**: The problem says `1 ≤ n ≤ 100,000`. You look up `10⁵` → you need O(n log n) or better. If your first idea is O(n²), that's 10¹⁰ operations — it will time out. You must find a smarter approach.
-
-**Why this works**: Problems are designed with a specific complexity in mind. The constraint is the hint.
-
----
-
-## 5. The Brute Force Strategy
-
-### Definition
-
-Enumerate every possible answer, check each one.
-
-### When It's Correct
-
-When n is small enough that brute force fits in the time budget. A brute force that passes is better than a clever solution with a bug.
-
-### The Key Question Chain
-
-```
-1. What is n?              (read the constraints)
-2. What complexity is viable?  (look up n in the table)
-3. Does my brute force fit?    (if yes, write it)
-4. If not, what's the bottleneck?  (that bottleneck IS the pattern to optimize)
-```
-
-### The Brute Force Template
-
-```
-for every possible answer X:
-    if X is valid:
-        record or return X
-```
-
-Examples of what "every possible X" means:
-- Every element in the list → O(n)
-- Every pair of elements → O(n²)
-- Every triplet → O(n³)
-- Every subset → O(2ⁿ)
-- Every permutation → O(n!)
-
-**The insight**: brute force almost always has an obvious nested-loop structure. Its complexity is determined by what you're enumerating.
-
----
-
-## 6. Worked Examples
-
-### Example 1 — Level 1: Counting Elements Above a Threshold
-
-**Problem**: Given a list of integers and a threshold, count how many are strictly greater than the threshold.
-
-**Complexity analysis**:
-- n = len(nums)
-- We must examine every element to see if it qualifies → we can't skip any
-- Single loop → O(n)
-- At n = 10⁶, this is 10⁶ operations → well within time limit
-
-```python
-def count_above(nums, threshold):
-    count = 0
-    for x in nums:          # O(n) — touch every element once
-        if x > threshold:
-            count += 1
-    return count
-
-# Time: O(n) — one pass
-# Space: O(1) — only the counter variable, no extra list
-```
-
-**Key point**: you can't do better than O(n) here. You must look at every element at least once — that's called a **lower bound**. An algorithm that matches the lower bound is called **optimal**.
-
----
-
-### Example 2 — Level 2: Finding All Pairs That Sum to a Target
-
-**Problem**: Given a list of integers and target k, count pairs (i, j) where i < j and nums[i] + nums[j] == k.
-
-**Complexity analysis**:
-- n = len(nums)
-- We try all pairs → outer loop runs n times, inner loop runs up to n times
-- Nested loops → O(n²)
-- At n = 500, this is 250,000 operations → fine
-- At n = 10⁵, this is 10¹⁰ operations → too slow
-
-```python
-def count_pairs(nums, target):
-    count = 0
-    for i in range(len(nums)):              # runs n times
-        for j in range(i + 1, len(nums)):   # runs up to n times per outer iteration
-            if nums[i] + nums[j] == target:
-                count += 1
-    return count
-
-# Time: O(n²) — for every element, check all elements after it
-# Space: O(1) — only the counter, no extra memory
-```
-
-**Why i < j?** To avoid counting the same pair twice. The pair (nums[2], nums[5]) is the same as (nums[5], nums[2]). Starting the inner loop at i+1 guarantees each unordered pair appears exactly once.
-
-**When this is fine**: constraints say n ≤ 500. 500² = 250,000. Comfortable.
-**When this times out**: constraints say n ≤ 10⁵. 10¹⁰ operations — you'd need a hash table approach to get O(n).
-
----
-
-### Example 3 — Level 3: Counting Painted Fence Posts
-
-**Problem**: A fence has 100 posts (positions 0–99). Two painters each paint a contiguous segment: [a, b) and [c, d). How many posts are painted?
-
-**The trap**: trying to compute the union of two intervals with arithmetic is error-prone (overlapping cases, containment cases, disjoint cases...).
-
-**The insight**: the domain is **fixed and small** — only 100 positions. When the domain is bounded by a constant, you can afford to **expand to a flat array** and mark positions explicitly. The result is O(1) (relative to the problem's parameters a, b, c, d).
-
-```python
-def count_painted(a, b, c, d):
-    fence = [False] * 100       # O(1) — always exactly 100 elements
-
-    for i in range(a, b):       # mark painter 1's segment
-        fence[i] = True
-
-    for i in range(c, d):       # mark painter 2's segment (overlaps OK — idempotent)
-        fence[i] = True
-
-    count = 0
-    for painted in fence:       # count marked positions
-        if painted:
-            count += 1
-
-    return count
-
-# Time: O(1) — the fence is always 100 units regardless of inputs
-# Space: O(1) — always 100 booleans
-```
-
-**Why this works**: overlapping intervals are handled automatically — marking a position True twice still leaves it True. You never need to reason about the intersection.
-
-**The general pattern**: whenever the domain is bounded by a small constant (days in a year, positions on a board, ASCII characters), expand to a flat array. Constant-size problems have constant-time solutions.
-
-This is the **exact approach** used in USACO Bronze "Fence Painting" (December 2015).
+Identify the work unit, count how it grows, and track extra storage separately. A fixed small domain makes direct marking affordable.
