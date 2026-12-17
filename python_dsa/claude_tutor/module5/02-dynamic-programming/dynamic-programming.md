@@ -1,367 +1,299 @@
 # Dynamic Programming
 
-> **Module 5 — Concept 2**
-> Prerequisites: recursion — base case / recursive case, the call stack, and memoization intuition (Module 3); lists and 2-D lists, loops, `float('-inf')` (Modules 1–2).
-
----
+> **Module 5 · Concept 2**
+>
+> Prerequisites. Recursion and the call stack, dictionaries, and 2-D lists.
 
 ## The Core Idea
 
-Dynamic programming (DP) is just recursion where you **stop recomputing the same subproblem twice**. If your recursive solution keeps asking "what is the answer for the same smaller input?" over and over, you cache each answer the first time and reuse it — turning exponential work into polynomial work. Every DP has two parts: a **recurrence** (how a bigger answer is built from smaller ones) and **base cases** (the smallest answers you know outright).
+Imagine counting all the ways to climb a staircase when each move covers one or two steps. Several routes leave you with exactly three steps to go. Whichever route got you there, the answer to “how many ways can I climb the last three steps?” is the same. Work it out once and keep the answer.
 
----
+Dynamic programming (DP) means saving answers to smaller questions and using them to answer larger ones. The **state** tells you which smaller question an answer belongs to.
 
-## 1. Overlapping Subproblems — Why Plain Recursion Is Slow
+## 1. Count staircase routes from the last move
 
-Recall Fibonacci from Module 3:
+To land on step 4, you either took one step from step 3 or jumped two steps from step 2. A route has exactly one last move, so add the two counts. At step 0 there is one way to be where you started. At step 1 there is one possible move.
 
-```python
-def fib(n):
-    if n <= 1:
-        return n
-    return fib(n - 1) + fib(n - 2)
-```
+| Landing step | Routes from one step below | Routes from two steps below | Total |
+| --- | --- | --- | --- |
+| 0 | Start here | | 1 |
+| 1 | 1 | | 1 |
+| 2 | 1 | 1 | 2 |
+| 3 | 2 | 1 | 3 |
+| 4 | 3 | 2 | 5 |
 
-`fib(5)` calls `fib(4)` and `fib(3)`; `fib(4)` calls `fib(3)` **again**; `fib(3)` recomputes `fib(2)` yet again. The same subproblems recur across different branches — these are **overlapping subproblems**. The call tree has about `2^n` nodes, so `fib(50)` is hopeless.
+Straight recursion asks for step 2 directly from step 4 and again while answering step 3. The same repeated work occurs throughout the tree. Naive recursion takes exponential time and uses O(n) call stack space for n steps.
 
-The fix is one idea: **compute each subproblem once, remember the result.** That is all DP is.
+### Top-down memoization
 
----
-
-## 2. Top-Down DP (Memoization)
-
-Keep the recursion, but wrap it with a `cache`. Before computing, check the cache; after computing, store the result.
+Start by asking for the top step. Whenever a smaller answer is ready, write it in a notebook. Check that notebook before working out a step again.
 
 ```python
-def fib_memo(n, cache=None):
-    if cache is None:
-        cache = {}
-    if n <= 1:
-        return n
-    if n in cache:            # already solved -> reuse
-        return cache[n]
-    result = fib_memo(n - 1, cache) + fib_memo(n - 2, cache)
-    cache[n] = result         # store before returning
-    return result
+def staircase_routes_memo(top_step):
+    saved_ways = {0: 1, 1: 1}
+
+    def ways_to_reach(step):
+        if step in saved_ways:
+            return saved_ways[step]
+
+        ways_with_one_step_last = ways_to_reach(step - 1)
+        ways_with_two_steps_last = ways_to_reach(step - 2)
+        total_ways = ways_with_one_step_last + ways_with_two_steps_last
+        saved_ways[step] = total_ways
+        return total_ways
+
+    return ways_to_reach(top_step)
+
+
+assert staircase_routes_memo(4) == 5
 ```
 
-Now each `fib(k)` is computed once and read from the cache forever after: `O(n)` calls instead of `O(2^n)`. This is **top-down**: you start from the answer you want and recurse down to the base cases, caching on the way back up. (Python's `functools.lru_cache` decorator automates exactly this pattern.)
+This assumes a nonnegative top step. A dictionary belongs to one call of the outer function. The nested function shares it across its recursive calls. Time and space are O(n), including the call stack.
 
----
+### Bottom-up tabulation
 
-## 3. Bottom-Up DP (Tabulation)
-
-Instead of recursing, fill a table from the base cases **upward** in an order that guarantees every value you need is already computed. Three steps every time:
-
-1. **Recurrence:** `dp[i] = dp[i-1] + dp[i-2]`
-2. **Base cases:** `dp[0] = 0`, `dp[1] = 1`
-3. **Fill order:** iterate `i` from small to large.
+Write the same notebook entries in order from the ground up. When you reach step 4, the counts for step 3 and step 2 are already on the page.
 
 ```python
-def fib_dp(n):
-    if n <= 1:
-        return n
-    dp = [0] * (n + 1)
-    dp[0], dp[1] = 0, 1
-    for i in range(2, n + 1):
-        dp[i] = dp[i - 1] + dp[i - 2]     # both inputs already filled
-    return dp[n]
+def staircase_routes_table(top_step):
+    if top_step <= 1:
+        return 1
+
+    ways_to_reach = [0] * (top_step + 1)
+    ways_to_reach[0] = 1
+    ways_to_reach[1] = 1
+
+    for step in range(2, top_step + 1):
+        ways_with_one_step_last = ways_to_reach[step - 1]
+        ways_with_two_steps_last = ways_to_reach[step - 2]
+        ways_to_reach[step] = ways_with_one_step_last + ways_with_two_steps_last
+
+    return ways_to_reach[top_step]
+
+
+assert staircase_routes_table(4) == 5
 ```
 
-**Top-down vs bottom-up — same recurrence, different direction.**
+Time and space are O(n). Two saved counts would suffice if memory mattered. The full table lets you see what each step took from its neighbors.
 
-| | Top-down (memo) | Bottom-up (table) |
-|---|---|---|
-| Shape | recursion + cache | loops filling a list |
-| Order | driven by the calls | you choose it explicitly |
-| Risk | recursion-depth limits | must order the loops correctly |
-| When | recurrence is easy to write recursively | you want tight control / no recursion |
+## 2. Give each state a question you can ask out loud
 
-Both are DP. For the rest of this concept we lean on bottom-up tables, because the state design is easier to *see* when you draw the grid.
+Imagine choosing booths at a fair. Each booth offers a prize, but if you visit a booth you have to leave its neighbors alone. At the current booth, leaving it means keeping the best plan through the previous booth. Visiting means collecting its prize and combining it with the best plan that stops two booths back.
 
----
-
-## 4. State Design — the Real Skill
-
-The hard part of DP is never the loop; it is deciding **what a table cell means**. Answer three questions:
-
-- **What do the axes index?** (e.g. "first `i` items" and "capacity `w`")
-- **What does `dp[i][w]` store?** (e.g. "the max value achievable using the first `i` items within capacity `w`")
-- **How does a cell transfer from smaller cells?** (the recurrence)
-
-Get the *meaning* right and the recurrence usually writes itself. A vague cell definition is the source of nearly every DP bug.
-
-### A first optimization recurrence: House Robber
-
-Houses in a row hold `nums[i]` dollars; you cannot rob two adjacent houses. Let `dp[i]` = the most you can rob from houses `0..i`. At house `i` you either **skip** it (keep `dp[i-1]`) or **take** it (`nums[i] + dp[i-2]`, since `i-1` is now off-limits):
+Use `best_total[booth_count]` for “How much can I earn from the first `booth_count` booths?” The empty row of booths is worth 0. This is the same choice as *House Robber*.
 
 ```python
-def house_robber(nums):
-    take, skip = 0, 0            # take = best incl. previous house, skip = best excl. it
-    for x in nums:
-        take, skip = skip + x, max(take, skip)
-    return max(take, skip)
+def best_fair_prizes(prizes):
+    best_total = [0] * (len(prizes) + 1)
+
+    for booth_count in range(1, len(prizes) + 1):
+        prize_here = prizes[booth_count - 1]
+        total_if_skipped = best_total[booth_count - 1]
+        total_if_visited = prize_here
+
+        if booth_count >= 2:
+            total_if_visited += best_total[booth_count - 2]
+
+        best_total[booth_count] = max(total_if_skipped, total_if_visited)
+
+    return best_total[len(prizes)]
+
+
+assert best_fair_prizes([4, 7, 5]) == 9
 ```
 
-The cell meaning ("best up to here") makes the take/skip recurrence obvious. This "take it or leave it" shape is the seed of the knapsack.
+With prizes 4, 7, and 5, leaving the final booth earns 7. Visiting it earns 5 plus 4, for 9. Time and space are O(n).
 
----
+## 3. Pack a bag with a weight limit
 
-## 5. 0-1 Knapsack — the Canonical 2-D DP
+You have one of each item. If an item fits, compare the total value if you pick it up with the total value if you leave it. Pick the item if that gives you more value. Otherwise, leave it.
 
-You have items, each with a `weight` and a `value`, and a bag that holds total weight `capacity`. Each item is taken **at most once** (that is the "0-1"). Maximize total value.
+To calculate the value of picking it up, set aside its weight first. Ask what the **earlier items** can give you with the remaining room, then add the new item's value. To calculate the value of leaving it, give the earlier items the whole weight allowance.
 
-**State:** `dp[i][w]` = max value using the **first `i` items** with capacity exactly `w`.
-
-**Recurrence:** for item `i` (weight `wt`, value `val`):
-
-```
-dp[i][w] = max(
-    dp[i-1][w],                       # skip item i: same value as without it
-    dp[i-1][w - wt] + val             # take item i: only if wt <= w
-)
-```
-
-You take the item only if it fits (`wt <= w`); if you take it, you gain `val` and consume `wt` of the capacity, so you look up the best value for the *remaining* capacity **using only earlier items** (`dp[i-1][...]`). Base row `dp[0][*] = 0` (no items → no value).
+`best_value[item_count][weight_limit]` means “What is the most value I can carry from the first `item_count` items with this weight allowance?” Even for the same set of items, different allowances can produce different answers. With zero items, every allowance gives value 0.
 
 ```python
-def knapsack_2d(weights, values, capacity):
-    n = len(weights)
-    dp = [[0] * (capacity + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        wt, val = weights[i - 1], values[i - 1]
-        for w in range(capacity + 1):
-            dp[i][w] = dp[i - 1][w]                          # skip
-            if wt <= w:
-                dp[i][w] = max(dp[i][w], dp[i - 1][w - wt] + val)   # take
-    return dp[n][capacity]
+def knapsack_table(items, capacity):
+    # Each item is (weight, value).
+    best_value = []
+    for item_count in range(len(items) + 1):
+        best_value.append([0] * (capacity + 1))
+
+    for item_count in range(1, len(items) + 1):
+        item_weight, item_value = items[item_count - 1]
+        earlier_items = best_value[item_count - 1]
+        current_row = best_value[item_count]
+
+        for weight_limit in range(capacity + 1):
+            value_if_left = earlier_items[weight_limit]
+            chosen_value = value_if_left
+
+            if item_weight <= weight_limit:
+                room_left = weight_limit - item_weight
+                value_if_picked = item_value + earlier_items[room_left]
+                if value_if_picked > value_if_left:
+                    chosen_value = value_if_picked
+
+            current_row[weight_limit] = chosen_value
+
+    return best_value[len(items)][capacity]
+
+
+assert knapsack_table([(2, 4), (3, 5)], 5) == 9
 ```
 
-### 5.1 Collapsing to 1-D — and why RIGHT-TO-LEFT
+| Items available | Room 0 | Room 1 | Room 2 | Room 3 | Room 4 | Room 5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 0 | 0 | 0 | 0 | 0 | 0 |
+| First item only | 0 | 0 | 4 | 4 | 4 | 4 |
+| Both items | 0 | 0 | 4 | 5 | 5 | 9 |
 
-Notice `dp[i][w]` only ever reads from **row `i-1`**. So we can keep a single row `dp[w]` and overwrite it in place, once per item. But the iteration direction is now load-bearing:
+At room 5, leaving the second item gives 4. Picking it up leaves room 2 for the first item, which gives 4 more for a total of 9. That choice is specific to the cell. At room 4, picking up the second item leaves room 1, so the total is 5. Filling n item rows with weight allowances 0 through W uses O((n + 1) × (W + 1)) time and space.
+
+### Keep one row by reading yesterday's answers
+
+Picture one shelf of cards, one per weight allowance. Each round you revise the cards for a new item. With a single item of weight 2 and value 4, updating allowance 2 first puts 4 on that card. If you then update allowance 4, you could read that fresh 4 and add another 4. That packs the same physical item twice.
+
+Start with allowance 4 instead. The allowance-2 card still shows the answer from before this item. For a positive-weight item, the card you need is always farther left, so move from right to left. A zero-weight item reads its own cell before writing to it once.
 
 ```python
-def knapsack_1d(weights, values, capacity):
-    dp = [0] * (capacity + 1)
-    for wt, val in zip(weights, values):
-        for w in range(capacity, wt - 1, -1):     # RIGHT TO LEFT
-            dp[w] = max(dp[w], dp[w - wt] + val)
-    return dp[capacity]
+def knapsack_one_row(items, capacity):
+    best_value = [0] * (capacity + 1)
+
+    for item_weight, item_value in items:
+        for weight_limit in range(capacity, item_weight - 1, -1):
+            room_left = weight_limit - item_weight
+            value_if_picked = item_value + best_value[room_left]
+            value_if_left = best_value[weight_limit]
+            best_value[weight_limit] = max(value_if_left, value_if_picked)
+
+    return best_value[capacity]
+
+
+assert knapsack_one_row([(2, 4)], 4) == 4
+assert knapsack_one_row([(2, 4), (3, 5)], 5) == 9
 ```
 
-**Why right-to-left?** When we compute `dp[w]`, the term `dp[w - wt]` must still hold the value from the *previous* item's row (item not yet taken this round). `w - wt < w`, so it sits to the **left** of `w`. If we iterated left-to-right, we would have already overwritten `dp[w - wt]` with the *current* item's value — and could take the same item twice, which breaks the "0-1" rule. Going right-to-left, every cell to the left is still "previous row," exactly what the recurrence needs.
+Space drops to O(W + 1). Use the full table to understand the decision before tracing the one-row version.
 
-### 5.2 The boolean cousin: Subset Sum
+Ask whether a physical item goes back on the shelf after you pick it. With one item of each kind, a freshly updated card would spend that same item twice. A coin-change problem with an unlimited supply can use a freshly updated total on purpose, so that version can fill from left to right. ByteQuest0's 2-D knapsack example can also fill left to right because it always reads the previous row. Compare where each version reads its earlier answer in the [knapsack example](https://github.com/ByteQuest0/Implemention_codes/blob/main/Dynamic%20Programming/knapsack.py) and [coin-change example](https://github.com/ByteQuest0/Implemention_codes/blob/main/Dynamic%20Programming/coin_change.py).
 
-Sometimes you do not want max value — you want a yes/no: *can any subset reach exactly `target`?* Same 1-D right-to-left sweep, but the cell is a bool "is this sum reachable?":
+## 4. Ask whether you can make an exact total
+
+Imagine picking price tags that add to an exact budget. For a tag worth 4, every old total can stay as it was or gain 4. If you could make 3 before this tag, now you can make 7 by adding it. Mark totals from right to left so each tag gets used once.
 
 ```python
-def subset_sum(nums, target):
-    dp = [False] * (target + 1)
-    dp[0] = True                              # the empty subset sums to 0
-    for x in nums:
-        for s in range(target, x - 1, -1):    # right to left, same reason as above
-            if dp[s - x]:
-                dp[s] = True
-    return dp[target]
+def reachable_totals(amounts, limit):
+    can_make = [False] * (limit + 1)
+    can_make[0] = True
+
+    for amount in amounts:
+        for total in range(limit, amount - 1, -1):
+            total_without_this_amount = total - amount
+            if can_make[total_without_this_amount]:
+                can_make[total] = True
+
+    return can_make
+
+
+can_make = reachable_totals([3, 4, 5], 9)
+assert can_make[9]   # 4 + 5
+assert not can_make[6]
 ```
 
-`dp[s]` becomes True if some earlier subset hit `s - x` and we now add `x`. The base case `dp[0] = True` says "zero is always reachable (take nothing)."
+This is **subset sum** for positive amounts and a nonnegative limit. To split a collection into two piles with the smallest difference, look for the largest reachable total at or below half the overall sum. The other pile gets what remains. Time is O((n + 1) × (limit + 1)), and space is O(limit + 1).
 
----
+## 5. Count paths on a grid
 
-## 6. Two-Dimensional STATE (not just a 2-D table)
-
-Every DP table above was 2-D for bookkeeping, but the *state* was one thing ("using first i items"). Some problems have genuinely **two independent state variables**, and the transitions move along **both** axes.
-
-The reference problem (Snow Boots) is the archetype: you cross a row of snowy tiles wearing boots. State is `(boot, tile)`: `dp[b][t]` = "can I be standing on tile `t` while wearing boot `b`?" From a reachable `(b, t)` there are **two kinds of move**:
-
-- **Same boot, step forward** along the tiles (move within the row: `t → t+1 … t+step`), allowed only onto tiles shallow enough for the current boot.
-- **Switch to a later boot** at the same tile (move across boots: `b → b'`), allowed only if the new boot can stand on the current tile.
+At each intersection of a street grid, a traveler who moves only right and down could have arrived from the block above or the block on the left. Along the top and left edges there is only one route. At the center of a 3×3 grid the two neighboring counts are both 1, giving 2 ways to get there.
 
 ```python
-def can_reach_end(tiles, boots):
-    # tiles[t] = snow depth; boots[b] = (depth_tolerance, max_step)
-    N, B = len(tiles), len(boots)
-    dp = [[False] * N for _ in range(B)]
-    dp[0][0] = True                                    # start: boot 0 on tile 0
-    for b in range(B):
-        depth, step = boots[b]
-        for t in range(N):
-            if not dp[b][t] or tiles[t] > depth:       # unreachable, or boot can't stand here
+def count_street_routes(rows, columns):
+    # The grid has at least one row and one column.
+    ways_to_reach = []
+    for row in range(rows):
+        ways_to_reach.append([1] * columns)
+
+    for row in range(1, rows):
+        for column in range(1, columns):
+            ways_from_above = ways_to_reach[row - 1][column]
+            ways_from_left = ways_to_reach[row][column - 1]
+            ways_to_reach[row][column] = ways_from_above + ways_from_left
+
+    return ways_to_reach[rows - 1][columns - 1]
+
+
+assert count_street_routes(3, 3) == 6
+```
+
+Time and space are O(rows × columns). The counts by row are `[1, 1, 1]`, `[1, 2, 3]`, and `[1, 3, 6]`.
+
+## 6. Track where you are and what equipment you brought
+
+On a trail of snowy tiles, a boot has a snow-depth limit and a jump limit. From where you stand, ask two questions. “Which tiles can I land on in these boots?” and “Which later pair of boots could I put on right here?” Knowing the tile alone leaves out both limits. Knowing the boot alone leaves out where you can jump from.
+
+The state `can_stand[boot_index][tile_index]` records whether you can reach that combination. A jump moves right in the same row. A boot change moves to a later row in the same column. Read boot rows in order and tiles from left to right so every move writes to a cell still ahead of you.
+
+```python
+def first_boot_that_finishes(snow_depths, boots):
+    # Nonempty trail and boot list. Each boot is (depth_limit, jump_limit).
+    tile_count = len(snow_depths)
+    can_stand = []
+    for boot in boots:
+        can_stand.append([False] * tile_count)
+
+    starting_depth_limit = boots[0][0]
+    if snow_depths[0] <= starting_depth_limit:
+        can_stand[0][0] = True
+
+    for boot_index in range(len(boots)):
+        depth_limit, jump_limit = boots[boot_index]
+        for tile_index in range(tile_count):
+            if not can_stand[boot_index][tile_index]:
                 continue
-            for nxt in range(t + 1, min(N, t + step + 1)):   # move 1: step forward
-                if tiles[nxt] <= depth:
-                    dp[b][nxt] = True
-            for nb in range(b + 1, B):                        # move 2: switch to a later boot
-                if boots[nb][0] >= tiles[t]:
-                    dp[nb][t] = True                          # now reachable with the new boot
-    return any(dp[b][N - 1] for b in range(B))
+            if tile_index == tile_count - 1:
+                return boot_index
+
+            last_landing = min(tile_index + jump_limit, tile_count - 1)
+            for landing in range(tile_index + 1, last_landing + 1):
+                if snow_depths[landing] <= depth_limit:
+                    can_stand[boot_index][landing] = True
+
+            for later_boot in range(boot_index + 1, len(boots)):
+                later_depth_limit = boots[later_boot][0]
+                if snow_depths[tile_index] <= later_depth_limit:
+                    can_stand[later_boot][tile_index] = True
+
+    return -1
+
+
+assert first_boot_that_finishes([0, 3, 0], [(2, 1), (2, 2)]) == 1
 ```
 
-(In the exercise you will return the *smallest* boot index that reaches the end, not just a bool.) The key mental shift: with two state variables, **each cell fans out to several successors along different axes**, and you fill the table in an order (`b` outer, `t` inner) that guarantees a cell is finalized before anything reads it.
-
----
+Boot 0 cannot land on tile 1. You can change into boot 1 at tile 0, then jump straight to tile 2. With B boots, T tiles, and a largest jump J, this version uses O(BT) space and O(BT × (1 + min(J, T) + B)) time.
 
 ## When to Use This
 
-Reach for DP when you see:
-
-- **"In how many ways..."** / "count the paths / arrangements" → counting DP (add subproblems). *(§1–§4: stairs, grid paths.)*
-- **"Maximum / minimum total ... subject to a constraint"** where each element is a **take-it-or-leave-it** choice → optimization DP / knapsack. *(§4–§5.)*
-- **"Can we hit exactly / partition into ..."** → boolean reachability DP (subset sum). *(§5.2.)*
-- Your brute force is "try every combination" and it is **exponential**, but choices at each step **overlap** (the same partial state recurs) → cache the state. *(§1.)*
-- The situation has **two changing quantities** that both drive the decision (which boot AND which tile; which item AND remaining capacity) → 2-D state DP. *(§6.)*
-
-If you can phrase the answer as "the best/count over a choice at step `i`, given the best/count for smaller steps," it is a DP.
-
----
+- Several histories leave you with the same remaining question. Save that question's answer once.
+- A goal can be reached by several distinct final moves. Count the routes under each final move and add them.
+- You can pick up or leave each item. Describe what changes if you pick it up and what earlier choices remain.
+- You care about reaching an exact sum or a legal position. Write a yes/no question for each state.
 
 ## Worked Examples
 
-### Example 1 — Level 1: Climbing Stairs
+### Trace the last move onto step 3
 
-**Problem:** You climb a staircase of `n` steps taking 1 or 2 steps at a time. How many distinct ways to reach the top? (`n = 0` → 1 way: stand still.)
+There are two ways to step onto step 2, and one way to stand on step 1. Stepping up from 2 gives two routes to step 3. Jumping from 1 adds one. You get three routes to step 3 by adding earlier answers you already know.
 
-**Thinking:** To reach step `i`, your last move came from step `i-1` (a 1-step) or `i-2` (a 2-step). So `ways(i) = ways(i-1) + ways(i-2)` — Fibonacci in disguise. Base: `ways(0) = ways(1) = 1`.
+### Dry Runs Before Practice
 
-```python
-def climbing_stairs(n: int) -> int:
-    if n <= 1:
-        return 1
-    dp = [0] * (n + 1)
-    dp[0], dp[1] = 1, 1
-    for i in range(2, n + 1):
-        dp[i] = dp[i - 1] + dp[i - 2]
-    return dp[n]
-```
-
-**Trace** for `n = 4`: `dp = [1, 1, 2, 3, 5]` → **5** ways.
-
-**Complexity:** O(n) time, O(n) space (O(1) if you keep only the last two).
-
----
-
-### Example 2 — Level 2: Unique Grid Paths
-
-**Problem:** A robot at the top-left of an `m × n` grid moves only right or down. How many paths reach the bottom-right?
-
-**Thinking:** Two-variable table, but simple transition: you enter a cell from above or from the left, so `dp[i][j] = dp[i-1][j] + dp[i][j-1]`. The whole top row and left column are 1 (only one straight-line way to reach them).
-
-```python
-def unique_paths(m: int, n: int) -> int:
-    dp = [[1] * n for _ in range(m)]
-    for i in range(1, m):
-        for j in range(1, n):
-            dp[i][j] = dp[i - 1][j] + dp[i][j - 1]
-    return dp[m - 1][n - 1]
-```
-
-**Trace** for `3 × 3`: the filled grid is
-```
-1 1 1
-1 2 3
-1 3 6
-```
-→ **6** paths.
-
-**Complexity:** O(m·n) time and space.
-
----
-
-### Example 3 — Level 3: Subset Sum
-
-**Problem:** Given positive integers `nums` and a `target`, can some subset sum to exactly `target`?
-
-**Thinking:** Boolean 0-1 knapsack (§5.2). `dp[s]` = "is sum `s` reachable?" Start with `dp[0] = True`; for each number, sweep sums **right-to-left** so each number is used at most once.
-
-```python
-def subset_sum(nums: list[int], target: int) -> bool:
-    if target < 0:
-        return False
-    dp = [False] * (target + 1)
-    dp[0] = True
-    for x in nums:
-        for s in range(target, x - 1, -1):
-            if dp[s - x]:
-                dp[s] = True
-    return dp[target]
-```
-
-**Trace** for `nums=[3,4,5,2]`, `target=9`: after 3 → {0,3}; after 4 → {0,3,4,7}; after 5 → {0,3,4,5,7,8,9}; `dp[9]` is True (3+4+2 or 4+5). → **True**.
-
-**Why right-to-left again?** Left-to-right would let `dp[s-x]` be a value we set *this same iteration*, letting us reuse `x` twice — turning "subset" into "with repetition." Right-to-left keeps `dp[s-x]` frozen at the previous item's state.
-
-**Complexity:** O(n · target) time, O(target) space.
-
----
+| Try on paper | Start with this question | Check after tracing |
+| --- | --- | --- |
+| A five-step staircase | Where could my last move have begun? | 8 routes |
+| One item of weight 2 and value 4, capacity 4 | What earlier combination can fill the two remaining units? | Value 4 |
+| Tags 2, 5, and 8, target 7 | Which earlier total makes 5 useful? | 2 was reachable |
+| Snow depths 0, 3, 0 and boot 0 with depth limit 2, jump limit 1 | Which landing is within both limits? | No forward landing in boot 0 |
 
 ## Quick Reference
 
-> Every block below was explained in a section above — this is only a recap.
-
-### The three-step recipe (bottom-up)
-
-```
-1. State:      define what dp[...] MEANS (axes + cell value)      §4
-2. Recurrence: how a cell is built from smaller cells             §4
-3. Base cases: the smallest known answers + fill order            §3
-```
-
-### Top-down memoization (§2)
-
-```python
-def solve(state, cache):
-    if state in base_cases: return known_value
-    if state in cache:      return cache[state]
-    cache[state] = combine(solve(smaller_a, cache), solve(smaller_b, cache))
-    return cache[state]
-```
-
-### Counting recurrence — stairs / grid paths (§1, Examples 1–2)
-
-```python
-dp[i]    = dp[i-1] + dp[i-2]          # 1-D count
-dp[i][j] = dp[i-1][j] + dp[i][j-1]    # 2-D grid count
-```
-
-### Take-or-skip optimization — house robber (§4)
-
-```python
-take, skip = 0, 0
-for x in nums:
-    take, skip = skip + x, max(take, skip)
-answer = max(take, skip)
-```
-
-### 0-1 knapsack, 1-D right-to-left (§5.1)
-
-```python
-dp = [0] * (capacity + 1)
-for wt, val in zip(weights, values):
-    for w in range(capacity, wt - 1, -1):     # RIGHT to LEFT: don't reuse an item
-        dp[w] = max(dp[w], dp[w - wt] + val)
-answer = dp[capacity]
-```
-
-### Boolean subset sum (§5.2, Example 3)
-
-```python
-dp = [False] * (target + 1); dp[0] = True
-for x in nums:
-    for s in range(target, x - 1, -1):        # RIGHT to LEFT
-        if dp[s - x]: dp[s] = True
-```
-
-### 2-D state, transitions on both axes (§6)
-
-```python
-dp = [[False] * N for _ in range(B)]
-dp[0][0] = True
-for b in range(B):
-    for t in range(N):
-        if not dp[b][t]: continue
-        # move along axis 1 (forward on tiles) ...
-        # move along axis 2 (switch to a later boot) ...
-```
+Write the state as a full question. Work out an answer you know immediately. List the decisions or arrivals that could give you the answer for a larger state. Decide whether to add counts, compare totals, or record reachability. Then check that every answer you read is ready when you need it.
