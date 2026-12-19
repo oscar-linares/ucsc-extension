@@ -83,37 +83,89 @@ Both are DP. For the rest of this concept we lean on bottom-up tables, because t
 
 ## 4. State Design — the Real Skill
 
-The hard part of DP is never the loop; it is deciding **what a table cell means**. Answer three questions:
+The hard part of DP is never the loop; it is deciding **what a table cell means**.
 
-- **What do the axes index?** (e.g. "first `i` items" and "capacity `w`")
-- **What does `dp[i][w]` store?** (e.g. "the max value achievable using the first `i` items within capacity `w`")
-- **How does a cell transfer from smaller cells?** (the recurrence)
+Before you try to store an answer, ask what you would need to know to use it later. For example, while walking down a street, it matters how many houses you've considered. To plan a bag, you need both the items available and the weight the bag can carry. Those details identify which question you're answering. Together they are the **state**.
 
 Get the *meaning* right and the recurrence usually writes itself. A vague cell definition is the source of nearly every DP bug.
 
 ### A first optimization recurrence: House Robber
 
-Houses in a row hold `nums[i]` dollars; you cannot rob two adjacent houses. Let `dp[i]` = the most you can rob from houses `0..i`. At house `i` you either **skip** it (keep `dp[i-1]`) or **take** it (`nums[i] + dp[i-2]`, since `i-1` is now off-limits):
+You're a house robber walking down a street. The houses hold **$2, $7, $9, $3, and $1**. If you rob a house, you have to leave its immediate neighbors alone. How much can you collect?
+
+We answer this one house at a time. At each house, compare two choices:
+
+- **Take it:** add its value to the best plan from two houses earlier.
+- **Skip it:** keep the best plan from all houses considered so far.
+
+For example, at the third house, taking the $9 house allows us to include the $2 house but excludes the $7 house, for $11. Skipping the $9 house keeps the best plan through the first two houses, which is $7. We keep only the larger value, $11, and continue.
+
+The recurrence for each house is `current = max(previous, two_houses_back + house_value)`. This means no two adjacent houses are taken, and each position is reached with a linear, left-to-right update of the two useful totals.
 
 ```python
-def house_robber(nums):
-    take, skip = 0, 0            # take = best incl. previous house, skip = best excl. it
-    for x in nums:
-        take, skip = skip + x, max(take, skip)
-    return max(take, skip)
+def house_robber(house_values):
+    # No houses can be robbed.
+    if not house_values:
+        return 0
+    # With one house, taking it is always the best choice.
+    if len(house_values) == 1:
+        return house_values[0]
+
+    # we start by considering the first two houses
+    # Best plan through the first house:
+    # take the house valuables
+    prev2 = house_values[0]
+
+    # Best plan through the second house:
+    # take the larger of the first two houses.
+    prev1 = max(house_values[0], house_values[1])
+
+    # Process each remaining house once.
+    for house in range(2, len(house_values)):
+        # Taking this house uses the plan from two positions back.
+        take = prev2 + house_values[house]
+        # Skipping this house keeps the best plan through the previous house.
+        skip = prev1
+        # pick the best of the two plans
+        curr = max(take, skip)
+
+        # Advance one position while keeping the two latest totals.
+        prev2 = prev1
+        prev1 = curr
+
+    # return the last best plan outcome
+    return prev1
 ```
 
-The cell meaning ("best up to here") makes the take/skip recurrence obvious. This "take it or leave it" shape is the seed of the knapsack.
+Here `prev2` and `prev1` describe the best plan through the street prefix ending two houses ago and one house ago, respectively. Each row below shows the two options considered at that house:
+
+| Cash in this house | Best plan that robs this house | Best plan that leaves this house alone |
+| --- | --- | --- |
+| $2 | $0 + $2 = $2 | $0 |
+| $7 | $0 + $7 = $7 | $2 |
+| $9 | $2 + $9 = $11 | $7 |
+| $3 | $7 + $3 = $10 | $11 |
+| $1 | $11 + $1 = $12 | $11 |
+
+At the $9 house, taking gives `2 + 9 = 11`, while skipping keeps the previous best plan of `7`. After $7, $9, $3, and $1 are considered, the final answer is **$12**, obtained by robbing the houses holding $2, $9, and $1.
 
 ---
 
 ## 5. 0-1 Knapsack — the Canonical 2-D DP
 
-You have items, each with a `weight` and a `value`, and a bag that holds total weight `capacity`. Each item is taken **at most once** (that is the "0-1"). Maximize total value.
+You have a bag that can hold **5 pounds**. One item weighs **2 pounds** and is worth **$5**. A second weighs **3 pounds** and is worth **$6**. You can pack each item once. What is the most value you can carry?
 
 **State:** `dp[i][w]` answers “How much value can I carry from the **first `i` items** if my bag can hold up to `w`?” The bag can have unused room.
 
-If the item fits, compare the total value if you pick it up with the total value if you leave it. Pick it up if that gives you more value. Otherwise, leave it. If you leave it, the earlier items still get the whole weight allowance. If you pick it up, set aside its weight first. Ask what the earlier items can give you with the room that's left, then add the value of the item in your hand.
+Consider the 3-pound, $6 item in a few bag capacities. In a **2-pound bag**, it does not fit, so the only choice is to skip it and keep the earlier plan worth $5. In a **3-pound bag**, taking it leaves no room and earns $6; skipping it keeps only the $5 plan. Taking wins.
+
+In a **5-pound bag**, skipping the 3-pound item keeps the earlier plan for all 5 pounds, worth $5. Taking it leaves 2 pounds; the best earlier plan for those 2 pounds is worth $5, for a total of $5 + $6 = **$11**.
+
+| Items considered | 0 lb | 1 lb | 2 lb | 3 lb | 4 lb | 5 lb |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 0 | 0 | 0 | 0 | 0 | 0 |
+| First item only | 0 | 0 | 5 | 5 | 5 | 5 |
+| Both items | 0 | 0 | 5 | 6 | 6 | 11 |
 
 **Recurrence:** for item `i` (weight `wt`, value `val`):
 
@@ -127,44 +179,84 @@ dp[i][w] = max(
 Both totals look at the previous row, `dp[i-1]`, because both questions are about the earlier items. The very first row is all zeros. With no items available, every weight allowance gives a total value of zero.
 
 ```python
-def knapsack_2d(weights, values, capacity):
-    n = len(weights)
-    dp = [[0] * (capacity + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        wt, val = weights[i - 1], values[i - 1]
-        for w in range(capacity + 1):
-            dp[i][w] = dp[i - 1][w]                          # skip
-            if wt <= w:
-                dp[i][w] = max(dp[i][w], dp[i - 1][w - wt] + val)   # take
-    return dp[n][capacity]
+def knapsack_2d(item_weights, item_values, bag_capacity):
+    n = len(item_weights)
+    # value_table[i][w] is the best value for the first i items
+    # with a bag capacity of w pounds.
+    # The extra row and column supply the base case: with no items,
+    # or with no bag capacity, the best value is zero.
+    value_table = [[0] * (bag_capacity + 1) for _ in range(n + 1)]
+
+    # Build the table row by row, starting after the zero-item base case.
+    for item_index in range(1, n + 1):
+        item_list_index = item_index - 1
+        item_weight = item_weights[item_list_index]
+        item_value = item_values[item_list_index]
+
+        for weight_limit in range(bag_capacity + 1):
+            # If this item is too heavy, it cannot be taken.
+            # for this new bag, we keep the best existing items combination
+            if item_weight > weight_limit:
+                value_table[item_index][weight_limit] = value_table[item_index - 1][weight_limit]
+            else:
+                # If the item is not too heavy
+                # Compare taking this item with keeping the best previous plan.
+                # After taking it, the previous row supplies the best result for the remaining weight.
+                # keep the best plan
+                weight_left = weight_limit - item_weight
+                value_table[item_index][weight_limit] = max(
+                    value_table[item_index-1][weight_left] + item_value,
+                    value_table[item_index-1][weight_limit]
+                )
+
+    # This cell considers every item and uses the full bag capacity.
+    return value_table[n][bag_capacity]
 ```
+
+For two items and a 5-pound bag, there are **three rows** numbered 0–2 and **six columns** numbered 0–5. The `+ 1` in each size makes room for the zero entry. The last cell is `value_table[2][5]`, which holds 11.
 
 ### 5.1 Collapsing to 1-D — and why RIGHT-TO-LEFT
 
-Notice `dp[i][w]` only ever reads from **row `i-1`**. So we can keep a single row `dp[w]` and overwrite it in place, once per item. But the iteration direction is now load-bearing:
+Notice `value_table[item_index][weight_limit]` only ever reads from **row `item_index-1`**. So we can keep a one-dimensional array `value_table[weight_limit]` and overwrite it in place, once per item. But the iteration direction is now load-bearing:
 
 ```python
 def knapsack_1d(weights, values, capacity):
-    dp = [0] * (capacity + 1)
-    for wt, val in zip(weights, values):
-        for w in range(capacity, wt - 1, -1):     # RIGHT TO LEFT
-            dp[w] = max(dp[w], dp[w - wt] + val)
-    return dp[capacity]
+    # value_table[w] is the best value for a bag that can hold w pounds.
+    value_table = [0] * (capacity + 1)
+
+    for item_weight, item_value in zip(weights, values):
+        # Sweep right-to-left so weight_limit - item_weight still reflects
+        # earlier items, not the current item.
+        for weight_limit in range(capacity, item_weight - 1, -1):
+            # Skip: keep value_table[weight_limit].
+            # Take: use value_table[weight_limit - item_weight] + item_value.
+            value_table[weight_limit] = max(
+                value_table[weight_limit],
+                value_table[weight_limit - item_weight] + item_value
+            )
+    return value_table[capacity]
 ```
 
-**Why right-to-left?** Each slot is a card with the best value for that weight allowance. Say the current item weighs 2 and is worth 5. If you update the card for room 2 first, it now includes that item. When you get to the card for room 4, reading the fresh room-2 card and adding 5 would put the same item in the bag twice. Work from room 4 down toward room 2 so each smaller allowance still shows the answer from before this item. In the code, the earlier answer is `dp[w - wt]`.
+**Why right-to-left?** Each array slot is a card with the best value for that weight allowance. Say the current item weighs 2 and is worth 5. Work from room 5 down toward room 2. At room 4, reading `value_table[4 - 2]`, which is `value_table[2]`, gives the best value for earlier items with 2 pounds of room left. Add the current item's $5 value to that result.
+
+Processing right-to-left ensures the `value_table[weight_limit - item_weight]` card is still from before the current item. If we processed left-to-right, a small card could include the current item before the larger-card calculation used it, effectively allowing the item to be taken more than once.
 
 ### 5.2 The boolean cousin: Subset Sum
 
 Sometimes you do not want max value — you want a yes/no: *can any subset reach exactly `target`?* Same 1-D right-to-left sweep, but the cell is a bool "is this sum reachable?":
 
+Lay out price tags worth **3, 4, 5, and 2**. Can you pick some of them to make exactly **9**?
+
+ Draw one checkbox per possible total. When you pick up the 5, look for a mark at 4. If you already knew how to make 4, this new tag lets you make 9. Keep the old marks too, because every tag is optional.
+
 ```python
 def subset_sum(nums, target):
-    dp = [False] * (target + 1)
-    dp[0] = True                              # the empty subset sums to 0
+    dp = [False] * (target + 1)  # One checkbox for each total through the target.
+    dp[0] = True  # You can make zero by choosing nothing.
     for x in nums:
-        for s in range(target, x - 1, -1):    # right to left, same reason as above
-            if dp[s - x]:
+        # Try the bigger totals first so a tag can't help itself get counted twice.
+        for s in range(target, x - 1, -1):
+            if dp[s - x]:  # Could the earlier tags make what is left after adding x?
                 dp[s] = True
     return dp[target]
 ```
@@ -186,23 +278,25 @@ The reference problem (Snow Boots) is the archetype: you cross a row of snowy ti
 def can_reach_end(tiles, boots):
     # tiles[t] = snow depth; boots[b] = (depth_tolerance, max_step)
     N, B = len(tiles), len(boots)
-    dp = [[False] * N for _ in range(B)]
-    dp[0][0] = True                                    # start: boot 0 on tile 0
+    dp = [[False] * N for _ in range(B)]  # One row of tile checkboxes per boot.
+    dp[0][0] = True  # Start on the first tile wearing the first pair.
     for b in range(B):
         depth, step = boots[b]
         for t in range(N):
             if not dp[b][t] or tiles[t] > depth:       # unreachable, or boot can't stand here
                 continue
-            for nxt in range(t + 1, min(N, t + step + 1)):   # move 1: step forward
+            for nxt in range(t + 1, min(N, t + step + 1)):   # move 1: step forward, for each step distance
                 if tiles[nxt] <= depth:
                     dp[b][nxt] = True
-            for nb in range(b + 1, B):                        # move 2: switch to a later boot
+            for nb in range(b + 1, B):                        # move 2: switch to a later boot, check if you can switch boots
                 if boots[nb][0] >= tiles[t]:
                     dp[nb][t] = True                          # now reachable with the new boot
-    return any(dp[b][N - 1] for b in range(B))
+    return any(dp[b][N - 1] for b in range(B))  # True if the last tile is reachable in any boot row
 ```
 
-(In the exercise you will return the *smallest* boot index that reaches the end, not just a bool.) The key mental shift: with two state variables, **each cell fans out to several successors along different axes**, and you fill the table in an order (`b` outer, `t` inner) that guarantees a cell is finalized before anything reads it.
+Take snow depths `[0, 3, 3, 1, 5, 0]` and boots `[(3, 1), (1, 2)]`. In the first pair, walk one tile at a time to tile 3. You can't land on tile 4 because its snow is 5 deep. Switch boots at tile 3, where the snow is only 1 deep, then step directly to tile 5. You check the depth where you land. The deep tile you step over is fine.
+
+The walk in the first pair puts marks farther along its row. Changing boots marks the second row at tile 3. The scan still has that row ahead of it, so it can use the new mark to reach tile 5. The example returns `True`. The exercise asks for the earliest pair in the given boot order that can finish, which here is index 1.s
 
 ---
 
